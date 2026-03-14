@@ -1,0 +1,10 @@
+src/router/index.ts(1,42): error TS1484: 'RouteRecordRaw' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+src/router/index.ts(33,24): error TS6133: 'from' is declared but its value is never read.
+src/utils/request.ts(1,17): error TS1484: 'AxiosInstance' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+src/utils/request.ts(1,32): error TS1484: 'InternalAxiosRequestConfig' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+src/utils/request.ts(1,60): error TS1484: 'AxiosResponse' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+src/views/Admin/AdminDashboard.vue(135,36): error TS6133: 'shallowRef' is declared but its value is never read.
+src/views/Admin/AdminDashboard.vue(191,28): error TS2339: Property 'list' does not exist on type 'AxiosResponse<any, any, {}>'.
+src/views/Admin/AdminDashboard.vue(195,5): error TS2322: Type 'AxiosResponse<any, any, {}> | { orderId: number; communityName: string; commanderName: string; demandWeight: number; lng: number; lat: number; windowStartTime: string; windowEndTime: string; }[]' is not assignable to type 'any[]'.
+  Type 'AxiosResponse<any, any, {}>' is missing the following properties from type 'any[]': length, pop, push, concat, and 28 more.
+src/views/Admin/AdminDashboard.vue(365,17): error TS6133: 'e' is declared but its value is never read.
