@@ -17,9 +17,44 @@
     </header>
 
     <div class="flex flex-1 relative overflow-hidden h-full z-10">
-      
-      <!-- Left Panel: Pool & Vehicles -->
-      <aside class="w-[360px] h-full flex flex-col bg-[#111827]/90 backdrop-blur-md border-r border-indigo-500/20 shadow-xl shadow-black/80 z-20">
+      <!-- Left Sidebar Navigation -->
+      <nav class="w-20 bg-[#0f172a] border-r border-indigo-500/20 flex flex-col items-center py-6 gap-8 z-30">
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'dispatch' }"
+          @click="currentView = 'dispatch'"
+        >
+          <el-tooltip content="智能调度" placement="right">
+            <el-icon :size="24"><Cpu /></el-icon>
+          </el-tooltip>
+        </div>
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'audit' }"
+          @click="currentView = 'audit'"
+        >
+          <el-tooltip content="团长审核" placement="right">
+            <el-icon :size="24"><Checked /></el-icon>
+          </el-tooltip>
+        </div>
+        
+        <!-- Super Admin Only: Register Admin -->
+        <div 
+          v-if="userStore.userId < 10"
+          class="nav-item mt-auto text-yellow-500/80 hover:text-yellow-400"
+          @click="showAdminReg = true"
+        >
+          <el-tooltip content="新增管理员" placement="right">
+            <el-icon :size="24"><UserFilled /></el-icon>
+          </el-tooltip>
+        </div>
+      </nav>
+
+      <div class="flex-1 flex overflow-hidden relative">
+        <!-- Dispatch View -->
+        <template v-if="currentView === 'dispatch'">
+          <!-- Left Panel: Pool & Vehicles -->
+          <aside class="w-[360px] h-full flex flex-col bg-[#111827]/90 backdrop-blur-md border-r border-indigo-500/20 shadow-xl shadow-black/80 z-20">
         
         <!-- Vehicles List -->
         <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
@@ -125,24 +160,76 @@
             </div>
           </div>
         </aside>
-      </transition>
+        </transition>
+        </template>
 
+        <!-- Audit View -->
+        <template v-else-if="currentView === 'audit'">
+          <main class="flex-1 bg-[#0a0f18] overflow-y-auto">
+            <CommanderAudit />
+          </main>
+        </template>
+      </div>
+
+      <!-- Admin Registration Dialog -->
+      <el-dialog
+        v-model="showAdminReg"
+        title="新增系统管理员 (高权限操作)"
+        width="450px"
+        class="premium-dialog"
+        append-to-body
+      >
+        <el-form :model="adminForm" label-position="top">
+          <el-form-item label="用户名">
+            <el-input v-model="adminForm.username" placeholder="请输入管理员账号" />
+          </el-form-item>
+          <el-form-item label="真实姓名">
+            <el-input v-model="adminForm.realName" placeholder="如：系统管理员01" />
+          </el-form-item>
+          <el-form-item label="初始密码">
+            <el-input v-model="adminForm.password" type="password" show-password placeholder="请输入安全密码" />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
+            <el-button @click="showAdminReg = false">取消</el-button>
+            <el-button type="primary" :loading="adminRegLoading" @click="handleAdminRegister">确认创建</el-button>
+          </div>
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
-import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid } from '@element-plus/icons-vue'
+import { ref, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid, Checked, UserFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { getVehiclePage, getOrderPool, triggerAIDispatch, getDispatchPlan, adjustRoutePlan } from '@/api/admin'
+import { registerAdmin } from '@/api/admin'
+import CommanderAudit from './CommanderAudit.vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
 import lottie from 'lottie-web'
 
 const router = useRouter()
 const userStore = useUserStore()
+
+const currentView = ref('dispatch')
+watch(currentView, (newView) => {
+  if (newView === 'dispatch') {
+    nextTick(() => initMap())
+  }
+})
+const showAdminReg = ref(false)
+const adminRegLoading = ref(false)
+const adminForm = reactive({
+  username: '',
+  password: '',
+  realName: '',
+  role: 'ADMIN'
+})
 
 const vehicles = ref<any[]>([])
 const orders = ref<any[]>([])
@@ -155,7 +242,7 @@ const activeRouteNodes = ref<any[]>([])
 const currentRoutePlanId = ref<number | null>(null)
 
 // Map instances
-let map: any = null
+let mainMap: any = null
 let AMapInstance: any = null
 const markers: any[] = []
 const polylines: any[] = []
@@ -180,46 +267,88 @@ const logout = () => {
   router.push('/login')
 }
 
+const handleAdminRegister = async () => {
+  if (!adminForm.username || !adminForm.password || !adminForm.realName) {
+    ElMessage.warning('请填写完整信息')
+    return
+  }
+  adminRegLoading.value = true
+  try {
+    await registerAdmin(adminForm)
+    ElMessage.success('新管理员账号创建成功')
+    showAdminReg.value = false
+    adminForm.username = ''
+    adminForm.password = ''
+    adminForm.realName = ''
+  } catch (err: any) {
+    console.error('Admin registration failed', err)
+  } finally {
+    adminRegLoading.value = false
+  }
+}
+
 const fetchData = async () => {
   try {
     const [vRes, oRes] = await Promise.all([
-      getVehiclePage().catch(() => null),
-      getOrderPool().catch(() => null)
+      getVehiclePage(),
+      getOrderPool()
     ])
     
     const vResAny: any = vRes;
     const oResAny: any = oRes;
-    vehicles.value = vResAny?.list || [
-      { id: 1, plateNo: '沪A·DRL01', driverName: '张师傅', maxCapacity: 1000 },
-      { id: 2, plateNo: '沪A·DRL02', driverName: '李师傅', maxCapacity: 800 }
-    ]
-    orders.value = oResAny || [
-      { orderId: 101, communityName: '幸福小区', commanderName: '张团长', demandWeight: 200, lng: 121.4737, lat: 31.2304, windowStartTime: '2026-03-09 08:00', windowEndTime: '2026-03-09 10:00' },
-      { orderId: 102, communityName: '阳光家园', commanderName: '李团长', demandWeight: 150, lng: 121.4837, lat: 31.2404, windowStartTime: '2026-03-09 09:00', windowEndTime: '2026-03-09 11:00' },
-      { orderId: 103, communityName: '碧桂华庭', commanderName: '王团长', demandWeight: 300, lng: 121.4637, lat: 31.2204, windowStartTime: '2026-03-09 10:00', windowEndTime: '2026-03-09 12:00' },
-    ]
+    vehicles.value = vResAny?.list || []
+    orders.value = oResAny || []
     selectedVehicles.value = vehicles.value.map(v => v.id)
   } catch (err) {
-    console.warn("未获取到系统核心数据，启用初始模拟数据", err)
+    console.error("获取系统核心数据失败", err)
+    ElMessage.error('获取基础数据失败，请检查后端服务')
   }
 }
 
-const initMap = () => {
-  AMapLoader.load({
-    key: 'YOUR_AMAP_KEY', // 此处请准备申请好的真实高德开发者Key
-    version: '2.0',
-    plugins: ['AMap.Marker', 'AMap.Polyline'],
-  }).then((AMap) => {
-    AMapInstance = AMap
-    map = new AMap.Map("map-container", {
+const initAMapLoader = async () => {
+  if (AMapInstance) return AMapInstance
+  
+  try {
+    if (import.meta.env.VITE_AMAP_SECURITY_CODE) {
+      (window as any)._AMapSecurityConfig = {
+        securityJsCode: import.meta.env.VITE_AMAP_SECURITY_CODE,
+      }
+    }
+
+    AMapInstance = await AMapLoader.load({
+      key: import.meta.env.VITE_AMAP_KEY || '', 
+      version: '2.0',
+      plugins: ['AMap.Marker', 'AMap.Polyline'],
+    })
+    return AMapInstance
+  } catch (e) {
+    console.error("高德地图加载出错", e)
+    throw e
+  }
+}
+
+const initMap = async () => {
+  if (mainMap) {
+    mainMap.destroy()
+    mainMap = null
+  }
+
+  try {
+    const AMap = await initAMapLoader()
+    
+    // Ensure container exists
+    await nextTick()
+    const container = document.getElementById("map-container")
+    if (!container) return
+
+    mainMap = new AMap.Map("map-container", {
       zoom: 13,
       center: [121.4737, 31.2304],
-      mapStyle: 'amap://styles/darkblue' // Tech vibe map style
+      mapStyle: 'amap://styles/darkblue'
     })
-  }).catch(e => {
-    console.warn("高德地图加载出错，如果是离线请忽略", e)
-    // Create an empty mock state if amap fails to load (offline)
-  })
+  } catch (err) {
+    console.warn("初始化地图失败", err)
+  }
 }
 
 const renderLottie = () => {
@@ -252,15 +381,17 @@ const handleTriggerAI = async () => {
       orderIds: orders.value.map(o => o.orderId),
       vehicleIds: selectedVehicles.value
     }
-    const aiRes: any = await triggerAIDispatch(payload).catch(() => null)
-    let batchNo = aiRes?.batchNo || 'BATCH_MOCK_123'
+    const aiRes: any = await triggerAIDispatch(payload)
+    let batchNo = aiRes?.batchNo
     
+    if (!batchNo) throw new Error('调度请求未返回批次号')
+
     // Simulate DRL delay (since this is vibe coding, add a cool delay)
-    await new Promise(r => setTimeout(r, 2500))
+    await new Promise(r => setTimeout(r, 1500))
     
     // Fetch Route Plan
-    const planRes: any = await getDispatchPlan(batchNo).catch(() => null)
-    routePlanResult.value = planRes || mockRoutePlan()
+    const planRes: any = await getDispatchPlan(batchNo)
+    routePlanResult.value = planRes || []
     ElMessage.success('DRL 算法路径优化完成！')
     
     drawRoutesOnMap()
@@ -271,41 +402,25 @@ const handleTriggerAI = async () => {
       currentRoutePlanId.value = routePlanResult.value[0].routePlanId
     }
 
-  } catch (err) {
-    console.error(err)
-    ElMessage.error('调度分配失败')
+  } catch (error: any) {
+    console.error('调度失败:', error)
+    ElMessage.error('调度分配失败，请确保后端服务和算法引擎正常运行')
   } finally {
     dispatching.value = false
   }
 }
 
-const mockRoutePlan = () => [
-  {
-    routePlanId: 501, vehicleId: 1, plateNo: '沪A·DRL01',
-    nodes: [
-      { recordId: 1001, orderId: 101, communityName: '幸福小区', lng: 121.4737, lat: 31.2304, visitSequence: 1, eta: '2026-03-09 08:30' },
-      { recordId: 1002, orderId: 102, communityName: '阳光家园', lng: 121.4837, lat: 31.2404, visitSequence: 2, eta: '2026-03-09 09:15' }
-    ]
-  },
-  {
-    routePlanId: 502, vehicleId: 2, plateNo: '沪A·DRL02',
-    nodes: [
-      { recordId: 1003, orderId: 103, communityName: '碧桂华庭', lng: 121.4637, lat: 31.2204, visitSequence: 1, eta: '2026-03-09 10:15' }
-    ]
-  }
-]
-
 const clearMapElements = () => {
-  if (map) {
-    map.remove(markers)
-    map.remove(polylines)
+  if (mainMap) {
+    mainMap.remove(markers)
+    mainMap.remove(polylines)
   }
   markers.length = 0
   polylines.length = 0
 }
 
 const drawRoutesOnMap = () => {
-  if (!map || !AMapInstance) return
+  if (!mainMap || !AMapInstance) return
   clearMapElements()
   
   routePlanResult.value.forEach((route, vIndex) => {
@@ -326,7 +441,7 @@ const drawRoutesOnMap = () => {
         offset: new AMapInstance.Pixel(-12, -12)
       })
       markers.push(marker)
-      map.add(marker)
+      mainMap.add(marker)
     })
 
     if (pathCoordinates.length > 1) {
@@ -345,11 +460,11 @@ const drawRoutesOnMap = () => {
         showDir: true // Shows arrow natively in AMap 2.0
       })
       polylines.push(polyline)
-      map.add(polyline)
+      mainMap.add(polyline)
     }
   })
   
-  map.setFitView()
+  mainMap.setFitView()
 }
 
 // Drag & Drop Handling for Route Tuning
@@ -399,14 +514,22 @@ const saveAdjustment = async () => {
   try {
     await adjustRoutePlan(payload)
     ElMessage.success('人工微调顺序保存成功(已同步至后端)。')
-  } catch(_e) {
-    ElMessage.success('人工微调顺序保存成功(模拟)。')
+  } catch(err) {
+    console.error('保存调整失败:', err)
+    ElMessage.error('人工微调顺序保存失败，请检查服务')
   }
 }
 
 onMounted(() => {
   fetchData()
   initMap()
+})
+
+onUnmounted(() => {
+  if (mainMap) {
+    mainMap.destroy()
+    mainMap = null
+  }
 })
 
 </script>
@@ -434,6 +557,25 @@ onMounted(() => {
   }
 }
 
+.nav-item {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  color: #6b7280;
+}
+
+.nav-item:hover {
+  color: #818cf8;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.nav-item.active {
+  color: #818cf8;
+  background-color: rgba(99, 102, 241, 0.1);
+  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.2);
+}
+
 .slide-enter-active,
 .slide-leave-active {
   transition: transform 0.3s ease, opacity 0.3s ease;
@@ -442,5 +584,11 @@ onMounted(() => {
 .slide-leave-to {
   transform: translateX(100%);
   opacity: 0;
+}
+
+:deep(.premium-dialog) {
+  background: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
 }
 </style>

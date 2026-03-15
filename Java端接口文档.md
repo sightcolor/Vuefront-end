@@ -41,6 +41,24 @@
     }
     ```
 
+### 1.2 用户注册 (团长入驻申请)
+*   **接口路径**: `POST /api/auth/register`
+*   **接口描述**: 团长自主注册账号并填报其服务社区位置信息。**注册后账号状态默认为“待审核(0)”，需联系管理员审核通过后方可登录。**
+*   **请求参数 (Body-JSON)**:
+    ```json
+    {
+      "username": "commander_01",
+      "password": "raw_password",
+      "realName": "张三",
+      "phone": "13800138000",
+      "communityName": "幸福里小区",
+      "address": "上海市XX区XX路100号",
+      "longitude": 121.4737,
+      "latitude": 31.2304
+    }
+    ```
+*   **响应数据**: `200 OK` (成功则 code=200)
+
 ---
 
 ## 模块二：团长端核心业务 (Commander)
@@ -79,20 +97,36 @@
 ### 3.2 订单池聚合查询
 *   **接口路径**: `GET /api/admin/order/pool`
 *   **接口描述**: 调度员查询所有团长上报的、**状态为“待规划(0)”**的订单集合。
-*   **响应数据 (`data` 字段)**:
-    ```json[
-      {
-        "orderId": 101,
-        "commanderName": "张团长",
-        "communityName": "幸福小区",
-        "demandWeight": 50.5,
-        "lng": 116.397428,
-        "lat": 39.90923,
-        "windowStartTime": "2026-03-08 08:00:00",
-        "windowEndTime": "2026-03-08 11:30:00"
-      }
-    ]
+
+### 3.3 查询待审核的团长申请列表
+*   **接口路径**: `GET /api/admin/commander/pending`
+*   **接口描述**: 管理员获取所有状态为“待审核(0)”的团长注册申请。
+*   **响应数据 (`data` 字段)**: 团长实体列表。
+
+### 3.4 审核通过团长申请
+*   **接口路径**: `POST /api/admin/commander/approve/{id}`
+*   **接口描述**: 管理员审核并激活团长账号。
+*   **路径参数**: `id` - 团长ID
+*   **响应数据**: `200 OK`
+
+### 3.5 新增管理员账号
+*   **接口路径**: `POST /api/admin/sys-admin`
+*   **接口描述**: 新增后台管理人员。**注意：仅 ID < 10 的超级管理员有权操作此接口。**
+*   **请求参数 (Body-JSON)**:
+    ```json
+    {
+      "username": "new_admin",
+      "password": "raw_password",
+      "realName": "王五"
+    }
     ```
+*   **响应数据**: `200 OK`
+
+### 3.6 驳回团长申请
+*   **接口路径**: `POST /api/admin/commander/reject/{id}`
+*   **接口描述**: 管理员拒绝团长注册申请，账号将被清理或标记为拒绝状态。
+*   **路径参数**: `id` - 团长ID
+*   **响应数据**: `200 OK`
 
 ---
 

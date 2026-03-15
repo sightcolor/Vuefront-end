@@ -7,3 +7,12 @@ export function login(data: any) {
     data
   })
 }
+
+export function register(data: any) {
+  return request({
+    url: '/api/auth/register',
+    method: 'post',
+    data
+  })
+}
+
