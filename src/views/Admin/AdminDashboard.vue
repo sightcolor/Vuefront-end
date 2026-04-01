@@ -37,6 +37,25 @@
             <el-icon :size="24"><Checked /></el-icon>
           </el-tooltip>
         </div>
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'vehicle' }"
+          @click="currentView = 'vehicle'"
+        >
+          <el-tooltip content="运力管理" placement="right">
+            <el-icon :size="24"><Van /></el-icon>
+          </el-tooltip>
+        </div>
+
+        <div 
+          class="nav-item depot-nav" 
+          :class="{ 'editing-active': isEditingDepot }"
+          @click="toggleDepotEdit"
+        >
+          <el-tooltip :content="isEditingDepot ? '正在设置起点' : '设置仓库起点'" placement="right">
+            <el-icon :size="24" :class="{ 'animate-bounce': isEditingDepot }"><Location /></el-icon>
+          </el-tooltip>
+        </div>
         
         <!-- Super Admin Only: Register Admin -->
         <div 
@@ -124,6 +143,21 @@
           <h2 class="text-2xl font-bold text-indigo-300 tracking-widest mt-4 animate-pulse">DRL 引擎规划运算中...</h2>
           <p class="text-gray-400 mt-2">正在基于车辆载重与时间窗约束进行全局路径优化</p>
         </div>
+
+        <!-- Depot Selection Tooltip Overlay -->
+        <div v-if="isEditingDepot" class="absolute top-6 left-1/2 -translate-x-1/2 bg-[#0f172a]/95 border border-indigo-500/50 p-4 rounded-2xl shadow-2xl z-40 flex flex-col items-center gap-3 backdrop-blur-xl animate-in slide-in-from-top-4 duration-500">
+          <div class="flex items-center gap-3">
+            <el-icon class="text-indigo-400 text-xl"><HomeFilled /></el-icon>
+            <span class="text-sm font-bold text-gray-200">请在地图上点击选择新的「配送中心/起点」</span>
+          </div>
+          <div class="flex gap-2">
+            <el-button size="small" @click="cancelDepotEdit" :icon="Close" circle />
+            <el-button type="primary" size="small" @click="saveDepot" :loading="savingDepot" :disabled="!tempDepotCoords" class="px-6">保存选址</el-button>
+          </div>
+          <div v-if="tempDepotCoords" class="text-[10px] text-gray-500 font-mono">
+            已选坐标: [{{ tempDepotCoords.lng.toFixed(6) }}, {{ tempDepotCoords.lat.toFixed(6) }}]
+          </div>
+        </div>
       </main>
 
       <!-- Right/Bottom Panel: Route Step Management (Drag & Drop) -->
@@ -169,6 +203,13 @@
             <CommanderAudit />
           </main>
         </template>
+
+        <!-- Vehicle Management View -->
+        <template v-else-if="currentView === 'vehicle'">
+          <main class="flex-1 bg-[#0a0f18] overflow-hidden">
+            <VehicleManagement />
+          </main>
+        </template>
       </div>
 
       <!-- Admin Registration Dialog -->
@@ -208,9 +249,11 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { getVehiclePage, getOrderPool, triggerAIDispatch, getDispatchPlan, adjustRoutePlan } from '@/api/admin'
-import { registerAdmin } from '@/api/admin'
+import { registerAdmin, getDepot, updateDepot } from '@/api/admin'
 import CommanderAudit from './CommanderAudit.vue'
+import VehicleManagement from './VehicleManagement.vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
+import { Location, Close, HomeFilled } from '@element-plus/icons-vue'
 import lottie from 'lottie-web'
 
 const router = useRouter()
@@ -246,6 +289,13 @@ let mainMap: any = null
 let AMapInstance: any = null
 const markers: any[] = []
 const polylines: any[] = []
+let depotMarker: any = null
+
+// Depot State
+const depotInfo = ref<any>({ name: '配送中心', lng: 121.4737, lat: 31.2304 })
+const isEditingDepot = ref(false)
+const savingDepot = ref(false)
+const tempDepotCoords = ref<any>(null)
 
 const colors = ['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444']
 
@@ -289,16 +339,22 @@ const handleAdminRegister = async () => {
 
 const fetchData = async () => {
   try {
-    const [vRes, oRes] = await Promise.all([
-      getVehiclePage(),
-      getOrderPool()
+    const [vRes, oRes, dRes]: any = await Promise.all([
+      getVehiclePage({ page: 1, size: 100, status: 1 }).catch(() => ({ data: { records: [] } })),
+      getOrderPool().catch(() => ({ data: [] })),
+      getDepot().catch(() => ({ data: { id: 1, name: '社区团购总仓', lng: 121.4737, lat: 31.2304 } }))
     ])
     
-    const vResAny: any = vRes;
-    const oResAny: any = oRes;
-    vehicles.value = vResAny?.list || []
-    orders.value = oResAny || []
-    selectedVehicles.value = vehicles.value.map(v => v.id)
+    // 支持 Result 包装类或直接数据体
+    vehicles.value = vRes?.data?.records || vRes?.records || []
+    orders.value = oRes?.data || oRes || []
+    depotInfo.value = dRes?.data || dRes || { id: 1, name: '社区团购总仓', lng: 121.4737, lat: 31.2304 }
+
+    selectedVehicles.value = vehicles.value.map((v: any) => v.id)
+    
+    // Update map with depot
+    await nextTick()
+    renderDepotOnMap()
   } catch (err) {
     console.error("获取系统核心数据失败", err)
     ElMessage.error('获取基础数据失败，请检查后端服务')
@@ -318,7 +374,7 @@ const initAMapLoader = async () => {
     AMapInstance = await AMapLoader.load({
       key: import.meta.env.VITE_AMAP_KEY || '', 
       version: '2.0',
-      plugins: ['AMap.Marker', 'AMap.Polyline'],
+      plugins: ['AMap.Marker', 'AMap.Polyline', 'AMap.Driving'],
     })
     return AMapInstance
   } catch (e) {
@@ -343,11 +399,109 @@ const initMap = async () => {
 
     mainMap = new AMap.Map("map-container", {
       zoom: 13,
-      center: [121.4737, 31.2304],
+      center: [depotInfo.value.lng, depotInfo.value.lat],
       mapStyle: 'amap://styles/darkblue'
     })
+
+    // Listen for map clicks during depot editing
+    mainMap.on('click', (e: any) => {
+      if (isEditingDepot.value) {
+        tempDepotCoords.value = {
+          lng: e.lnglat.getLng(),
+          lat: e.lnglat.getLat()
+        }
+        updateTempDepotMarker()
+      }
+    })
+
+    renderDepotOnMap()
   } catch (err) {
     console.warn("初始化地图失败", err)
+  }
+}
+
+const renderDepotOnMap = () => {
+  if (!mainMap || !AMapInstance || !depotInfo.value) return
+  
+  if (depotMarker) {
+    mainMap.remove(depotMarker)
+  }
+
+  depotMarker = new AMapInstance.Marker({
+    position: [depotInfo.value.lng, depotInfo.value.lat],
+    title: depotInfo.value.name,
+    content: `
+      <div class="depot-marker scale-150">
+        <div class="animate-ping absolute inset-0 rounded-full bg-red-400 opacity-75"></div>
+        <div class="relative bg-red-600 rounded-full p-2 border-2 border-white shadow-[0_0_20px_rgba(239,68,68,0.8)]">
+           <svg viewBox="0 0 1024 1024" width="20" height="20" class="fill-white"><path d="M946.5 505L534.6 93.4a31.3 31.3 0 0 0-44.3 0L77.5 505a31.2 31.2 0 0 0 22.2 53.2h81v359.1a31.3 31.3 0 0 0 31.3 31.3h211.5V672.4h177.3V948.7h211.5a31.3 31.3 0 0 0 31.3-31.3V558.2h81a31.2 31.2 0 0 0 22.2-53.2z"></path></svg>
+        </div>
+      </div>
+    `,
+    offset: new AMapInstance.Pixel(-10, -10),
+    zIndex: 100
+  })
+  mainMap.add(depotMarker)
+}
+
+const updateTempDepotMarker = () => {
+  if (!mainMap || !AMapInstance || !tempDepotCoords.value) return
+  
+  if (depotMarker) mainMap.remove(depotMarker)
+
+  depotMarker = new AMapInstance.Marker({
+    position: [tempDepotCoords.value.lng, tempDepotCoords.value.lat],
+    content: `
+      <div class="depot-marker scale-150 animate-bounce">
+        <div class="relative bg-indigo-600 rounded-full p-2 border-2 border-white shadow-[0_0_20px_rgba(99,102,241,0.8)] text-white text-[10px] flex items-center justify-center font-bold">
+           选址中
+        </div>
+      </div>
+    `,
+    offset: new AMapInstance.Pixel(-10, -10),
+    zIndex: 101
+  })
+  mainMap.add(depotMarker)
+}
+
+const toggleDepotEdit = () => {
+  isEditingDepot.value = !isEditingDepot.value
+  if (!isEditingDepot.value) {
+    cancelDepotEdit()
+  } else {
+    tempDepotCoords.value = null
+    ElMessage.info('请在地图上点击选择配送中心位置')
+  }
+}
+
+const cancelDepotEdit = () => {
+  isEditingDepot.value = false
+  tempDepotCoords.value = null
+  renderDepotOnMap()
+}
+
+const saveDepot = async () => {
+  if (!tempDepotCoords.value) return
+  savingDepot.value = true
+  try {
+    await updateDepot({
+      id: 1,
+      name: depotInfo.value.name,
+      address: depotInfo.value.address,
+      lng: tempDepotCoords.value.lng,
+      lat: tempDepotCoords.value.lat
+    })
+    
+    depotInfo.value.lng = tempDepotCoords.value.lng
+    depotInfo.value.lat = tempDepotCoords.value.lat
+    
+    ElMessage.success('配送中心起效选址更新成功')
+    isEditingDepot.value = false
+    renderDepotOnMap()
+  } catch (err) {
+    console.error('Failed to save depot:', err)
+  } finally {
+    savingDepot.value = false
   }
 }
 
@@ -381,17 +535,22 @@ const handleTriggerAI = async () => {
       orderIds: orders.value.map(o => o.orderId),
       vehicleIds: selectedVehicles.value
     }
+    
+    // 1. 触发 AI 算法
     const aiRes: any = await triggerAIDispatch(payload)
-    let batchNo = aiRes?.batchNo
+    const batchNo = aiRes?.batchNo || aiRes?.data?.batchNo
     
-    if (!batchNo) throw new Error('调度请求未返回批次号')
+    if (!batchNo) {
+      throw new Error('未获取到有效的批次号')
+    }
 
-    // Simulate DRL delay (since this is vibe coding, add a cool delay)
-    await new Promise(r => setTimeout(r, 1500))
+    // 2. 模拟 DRL 计算延迟 (提升用户体验中的交互感)
+    await new Promise(r => setTimeout(r, 2000))
     
-    // Fetch Route Plan
+    // 3. 拉取最新的路径规划结果
     const planRes: any = await getDispatchPlan(batchNo)
-    routePlanResult.value = planRes || []
+    routePlanResult.value = planRes?.data || planRes || []
+
     ElMessage.success('DRL 算法路径优化完成！')
     
     drawRoutesOnMap()
@@ -404,7 +563,7 @@ const handleTriggerAI = async () => {
 
   } catch (error: any) {
     console.error('调度失败:', error)
-    ElMessage.error('调度分配失败，请确保后端服务和算法引擎正常运行')
+    ElMessage.error('调度分配发生异常')
   } finally {
     dispatching.value = false
   }
@@ -423,13 +582,17 @@ const drawRoutesOnMap = () => {
   if (!mainMap || !AMapInstance) return
   clearMapElements()
   
+  const driving = new AMapInstance.Driving({
+    map: mainMap,
+    hideMarkers: true, // Only use our custom markers
+    autoFitView: false
+  })
+
   routePlanResult.value.forEach((route, vIndex) => {
     const color = colors[vIndex % colors.length]
-    let pathCoordinates: any[] = []
-
+    
+    // 1. Draw markers for each node
     route.nodes.forEach((node: any, idx: number) => {
-      pathCoordinates.push([node.lng, node.lat])
-      
       const marker = new AMapInstance.Marker({
         position: [node.lng, node.lat],
         title: `${node.communityName} (第${node.visitSequence}站)`,
@@ -444,27 +607,43 @@ const drawRoutesOnMap = () => {
       mainMap.add(marker)
     })
 
-    if (pathCoordinates.length > 1) {
-      const polyline = new AMapInstance.Polyline({
-        path: pathCoordinates,
-        isOutline: true,
-        outlineColor: '#ffeeff',
-        borderWeight: 2,
-        strokeColor: color,
-        strokeOpacity: 0.8,
-        strokeWeight: 6,
-        strokeStyle: "solid",
-        strokeDasharray: [10, 5],
-        lineJoin: 'round',
-        lineCap: 'round',
-        showDir: true // Shows arrow natively in AMap 2.0
+    // 2. Clear previous polylines if any from the driving service
+    // (Actually the driving instance will manage its own paths if we let it,
+    // but here we manually call search to get precise paths)
+
+    if (route.nodes.length >= 1) {
+      const start = [Number(depotInfo.value.lng), Number(depotInfo.value.lat)]
+      const end = [Number(route.nodes[route.nodes.length - 1].lng), Number(route.nodes[route.nodes.length - 1].lat)]
+      const waypoints = route.nodes.slice(0, -1).map((n: any) => [Number(n.lng), Number(n.lat)])
+
+      driving.search(start, end, { waypoints }, (status: string, result: any) => {
+        if (status === 'complete' && result.routes && result.routes.length) {
+          const path = result.routes[0].steps.reduce((acc: any[], step: any) => {
+            return acc.concat(step.path)
+          }, [])
+
+          const polyline = new AMapInstance.Polyline({
+            path: path,
+            strokeColor: color,
+            strokeOpacity: 0.8,
+            strokeWeight: 6,
+            lineJoin: 'round',
+            showDir: true
+          })
+          polylines.push(polyline)
+          mainMap.add(polyline)
+          
+          // Force view adjustment after route is drawn
+          mainMap.setFitView([polyline, ...markers], false, [50, 50, 50, 50])
+        } else if (status === 'no_data') {
+           console.warn('Driving search returned no data. Check if coordinates are in China and valid.')
+        }
       })
-      polylines.push(polyline)
-      mainMap.add(polyline)
     }
   })
   
-  mainMap.setFitView()
+  // Initial adjustment for markers immediately
+  setTimeout(() => { if(mainMap && markers.length) mainMap.setFitView(markers) }, 300)
 }
 
 // Drag & Drop Handling for Route Tuning
@@ -584,6 +763,17 @@ onUnmounted(() => {
 .slide-leave-to {
   transform: translateX(100%);
   opacity: 0;
+}
+
+.depot-nav.editing-active {
+  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.1);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+}
+
+.depot-marker {
+  cursor: pointer;
+  z-index: 100;
 }
 
 :deep(.premium-dialog) {

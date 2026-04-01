@@ -23,6 +23,12 @@ const routes: Array<RouteRecordRaw> = [
     name: 'AdminDashboard',
     component: () => import('@/views/Admin/AdminDashboard.vue'),
     meta: { title: 'Dispatch Center' }
+  },
+  {
+    path: '/admin/vehicle',
+    name: 'VehicleManagement',
+    component: () => import('@/views/Admin/VehicleManagement.vue'),
+    meta: { title: 'Vehicle Resource Management' }
   }
 ]
 

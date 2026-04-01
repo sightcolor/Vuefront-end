@@ -46,10 +46,53 @@ export function registerAdmin(data: any) {
 /**
  * 车辆资源分页查询
  */
-export function getVehiclePage() {
+export function getVehiclePage(params: any) {
   return request({
     url: '/api/admin/vehicle/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 获取车辆详情
+ */
+export function getVehicleDetail(id: number) {
+  return request({
+    url: `/api/admin/vehicle/${id}`,
     method: 'get'
+  })
+}
+
+/**
+ * 新增车辆
+ */
+export function addVehicle(data: any) {
+  return request({
+    url: '/api/admin/vehicle',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 修改车辆
+ */
+export function updateVehicle(data: any) {
+  return request({
+    url: '/api/admin/vehicle',
+    method: 'put',
+    data
+  })
+}
+
+/**
+ * 删除车辆
+ */
+export function deleteVehicle(id: number) {
+  return request({
+    url: `/api/admin/vehicle/${id}`,
+    method: 'delete'
   })
 }
 
@@ -70,7 +113,8 @@ export function triggerAIDispatch(data: any) {
   return request({
     url: '/api/admin/dispatch/trigger-ai',
     method: 'post',
-    data
+    data,
+    timeout: 30000 // Configure extended timeout (30s) due to Python model computation time
   })
 }
 
@@ -92,6 +136,27 @@ export function adjustRoutePlan(data: any) {
   return request({
     url: '/api/admin/dispatch/plan/adjust',
     method: 'put',
+    data
+  })
+}
+
+/**
+ * 获取仓库起点信息
+ */
+export function getDepot() {
+  return request({
+    url: '/api/admin/depot',
+    method: 'get'
+  })
+}
+
+/**
+ * 更新仓库起点信息
+ */
+export function updateDepot(data: any) {
+  return request({
+    url: '/api/admin/depot',
+    method: 'post',
     data
   })
 }

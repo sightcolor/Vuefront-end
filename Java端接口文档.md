@@ -93,23 +93,57 @@
 ### 3.1 车辆资源分页查询
 *   **接口路径**: `GET /api/admin/vehicle/page`
 *   **接口描述**: 调度员查询当前可用的车辆与司机列表，以备调度使用。
+*   **请求参数 (Query)**:
+    *   `page`: 当前页码 (默认1)
+    *   `size`: 每页数量 (默认10)
+    *   `plateNo`: 车牌号 (模糊搜索)
+    *   `driverName`: 司机姓名 (模糊搜索)
+    *   `status`: 车辆状态 (0-维修, 1-可用, 2-配送中)
+*   **响应数据 (`data` 字段)**:
+    ```json
+    {
+      "total": 50,
+      "records": [
+        {
+          "id": 1,
+          "plateNo": "京A·88888",
+          "vehicleModel": "福田时代",
+          "engineNo": "ENG123456",
+          "buyDate": "2024-01-01",
+          "driverName": "王师傅",
+          "driverPhone": "13811112222",
+          "maxCapacity": 1500.0,
+          "status": 1,
+          "createTime": "2024-01-01 10:00:00"
+        }
+      ]
+    }
+    ```
 
-### 3.2 订单池聚合查询
+### 3.2 车辆资源增删改查
+*   **新增车辆**: `POST /api/admin/vehicle`
+    *   参数: `plateNo`, `vehicleModel`, `engineNo`, `buyDate`, `driverName`, `driverPhone`, `maxCapacity`
+*   **修改车辆**: `PUT /api/admin/vehicle`
+    *   参数: `id` (必填), `plateNo`, `vehicleModel`, `engineNo`, `buyDate`, `driverName`, `driverPhone`, `maxCapacity`, `status`
+*   **删除车辆**: `DELETE /api/admin/vehicle/{id}`
+*   **查询单条详情**: `GET /api/admin/vehicle/{id}`
+
+### 3.3 订单池聚合查询
 *   **接口路径**: `GET /api/admin/order/pool`
 *   **接口描述**: 调度员查询所有团长上报的、**状态为“待规划(0)”**的订单集合。
 
-### 3.3 查询待审核的团长申请列表
+### 3.4 查询待审核的团长申请列表
 *   **接口路径**: `GET /api/admin/commander/pending`
 *   **接口描述**: 管理员获取所有状态为“待审核(0)”的团长注册申请。
 *   **响应数据 (`data` 字段)**: 团长实体列表。
 
-### 3.4 审核通过团长申请
+### 3.5 审核通过团长申请
 *   **接口路径**: `POST /api/admin/commander/approve/{id}`
 *   **接口描述**: 管理员审核并激活团长账号。
 *   **路径参数**: `id` - 团长ID
 *   **响应数据**: `200 OK`
 
-### 3.5 新增管理员账号
+### 3.6 新增管理员账号
 *   **接口路径**: `POST /api/admin/sys-admin`
 *   **接口描述**: 新增后台管理人员。**注意：仅 ID < 10 的超级管理员有权操作此接口。**
 *   **请求参数 (Body-JSON)**:
@@ -122,10 +156,39 @@
     ```
 *   **响应数据**: `200 OK`
 
-### 3.6 驳回团长申请
+### 3.7 驳回团长申请
 *   **接口路径**: `POST /api/admin/commander/reject/{id}`
 *   **接口描述**: 管理员拒绝团长注册申请，账号将被清理或标记为拒绝状态。
 *   **路径参数**: `id` - 团长ID
+*   **响应数据**: `200 OK`
+
+### 3.8 查询配送中心(起点)信息
+*   **接口路径**: `GET /api/admin/depot`
+*   **接口描述**: 获取当前系统的配送起点位置信息（总仓/Depot）。用于在地图上标出自提点的起始业务位置。
+*   **响应数据 (`data` 字段)**:
+    ```json
+    {
+      "id": 1,
+      "name": "社区团购总仓",
+      "address": "默认中心地址",
+      "lng": 116.3800,
+      "lat": 39.9000,
+      "updateTime": "2026-04-01 20:00:00"
+    }
+    ```
+
+### 3.9 更新配送中心(起点)配置
+*   **接口路径**: `POST /api/admin/depot`
+*   **接口描述**: 管理员通过地图选址后更新配送起点信息。
+*   **请求参数 (Body-JSON)**:
+    ```json
+    {
+      "name": "XX区物流周转中心",
+      "address": "上海市XX路XX号",
+      "lng": 121.4737,
+      "lat": 31.2304
+    }
+    ```
 *   **响应数据**: `200 OK`
 
 ---
