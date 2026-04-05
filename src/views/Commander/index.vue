@@ -123,12 +123,12 @@
           <!-- Map Overlay info -->
           <div v-if="activeTask && activeTask.status === 2" class="absolute bottom-4 left-4 right-4 bg-[#1e293b]/90 backdrop-blur p-3 rounded-xl border border-indigo-500/30 flex items-center justify-between">
             <div>
-              <p class="text-[10px] text-gray-400 uppercase tracking-tighter">预计送达</p>
-              <p class="text-sm font-bold text-indigo-300">10-15 分钟内</p>
+              <p class="text-[10px] text-gray-400 uppercase tracking-tighter">最晚送达时间</p>
+              <p class="text-sm font-bold text-indigo-300">{{ extractTime(activeTask.windowEndTime) }}</p>
             </div>
             <div class="text-right">
-              <p class="text-[10px] text-gray-400 uppercase tracking-tighter">当前距离</p>
-              <p class="text-sm font-bold text-indigo-300">2.4 km</p>
+              <p class="text-[10px] text-gray-400 uppercase tracking-tighter">订单编号</p>
+              <p class="text-sm font-bold text-indigo-300">#{{ activeTask.orderId }}</p>
             </div>
           </div>
           
@@ -409,10 +409,12 @@ const updateMapMarkers = () => {
   mainMap.add(commanderMarker)
   markers.push(commanderMarker)
 
-  // 2. If delivering, show a moving truck (Simulated relative position)
+  // 2. If delivering, show delivery status marker at the commander's own location
+  // (Real truck GPS tracking is beyond current backend scope, so we show the destination)
   if (activeTask.value?.status === 2) {
+    // Use the commander's own location as the delivery destination
     const truckMarker = new AMapInstance.Marker({
-      position: [userStore.longitude + 0.01, userStore.latitude + 0.01], // 模拟位置
+      position: [userStore.longitude, userStore.latitude],
       content: `
         <div class="bg-indigo-500 p-2 rounded-full border-2 border-white shadow-lg shadow-indigo-500/50 animate-bounce">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
@@ -423,15 +425,16 @@ const updateMapMarkers = () => {
     mainMap.add(truckMarker)
     markers.push(truckMarker)
     
-    // Zoom out to fit both
+    // Zoom out to fit markers
     mainMap.setFitView()
   }
 }
 
 const fetchHistory = async () => {
   try {
+    // request.ts 拦截器已解包 Result.data，res 是分页对象 { records, total, ... }
     const res: any = await getOrderPage({ page: 1, size: 10 })
-    history.value = res?.list || []
+    history.value = res?.records || []
     updateMapMarkers()
   } catch (error) {
     console.error('获取历史记录失败:', error)

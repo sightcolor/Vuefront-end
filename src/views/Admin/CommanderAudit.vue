@@ -83,10 +83,12 @@ let auditMap: any = null
 const fetchList = async () => {
   loading.value = true
   try {
+    // request.ts 拦截器已解包 Result.data，res 直接是团长数组
     const res: any = await getPendingCommanders()
-    pendingList.value = res || []
+    pendingList.value = Array.isArray(res) ? res : (res?.records || res?.list || [])
   } catch (err) {
     console.error('Fetch pending list failed', err)
+    ElMessage.error('获取待审核列表失败，请检查后端服务')
   } finally {
     loading.value = false
   }

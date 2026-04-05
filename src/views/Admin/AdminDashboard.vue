@@ -49,11 +49,11 @@
 
         <div 
           class="nav-item depot-nav" 
-          :class="{ 'editing-active': isEditingDepot }"
-          @click="toggleDepotEdit"
+          :class="{ 'editing-active': showDepotDialog }"
+          @click="openDepotDialog"
         >
-          <el-tooltip :content="isEditingDepot ? '正在设置起点' : '设置仓库起点'" placement="right">
-            <el-icon :size="24" :class="{ 'animate-bounce': isEditingDepot }"><Location /></el-icon>
+          <el-tooltip content="配置仓库/起点" placement="right">
+            <el-icon :size="24"><Location /></el-icon>
           </el-tooltip>
         </div>
         
@@ -102,9 +102,9 @@
           </div>
           
           <div v-for="o in orders" :key="o.orderId" class="p-3 mb-3 rounded-xl bg-[#1e293b]/50 border border-white/5 hover:border-purple-400/30 transition-colors relative">
-            <h3 class="font-semibold text-gray-200 text-sm mb-1">{{ o.communityName }}</h3>
+            <h3 class="font-semibold text-gray-200 text-sm mb-1">{{ o.address || o.communityName }}</h3>
             <p class="text-xs text-gray-400 flex items-center gap-1 mb-1">
-              <el-icon><User /></el-icon> {{ o.commanderName }} - 需求量: {{ o.demandWeight }}
+              <el-icon><User /></el-icon> {{ o.commanderName }} - 需求: {{ o.demandWeight }}
             </p>
             <p class="text-[10px] text-purple-300">
               <el-icon><Clock /></el-icon> {{ o.windowStartTime?.split(' ')[1] }} ~ {{ o.windowEndTime?.split(' ')[1] }}
@@ -143,22 +143,67 @@
           <h2 class="text-2xl font-bold text-indigo-300 tracking-widest mt-4 animate-pulse">DRL 引擎规划运算中...</h2>
           <p class="text-gray-400 mt-2">正在基于车辆载重与时间窗约束进行全局路径优化</p>
         </div>
+      </main>
 
-        <!-- Depot Selection Tooltip Overlay -->
-        <div v-if="isEditingDepot" class="absolute top-6 left-1/2 -translate-x-1/2 bg-[#0f172a]/95 border border-indigo-500/50 p-4 rounded-2xl shadow-2xl z-40 flex flex-col items-center gap-3 backdrop-blur-xl animate-in slide-in-from-top-4 duration-500">
-          <div class="flex items-center gap-3">
-            <el-icon class="text-indigo-400 text-xl"><HomeFilled /></el-icon>
-            <span class="text-sm font-bold text-gray-200">请在地图上点击选择新的「配送中心/起点」</span>
+      <!-- Depot Setting Dialog (Redesigned Map Picker) -->
+      <el-dialog
+        v-model="showDepotDialog"
+        title="地图定位"
+        width="900px"
+        class="location-picker-dialog"
+        destroy-on-close
+        @opened="initDialogMap"
+        @closed="destroyDialogMap"
+        append-to-body
+      >
+        <div class="relative w-full h-[500px] rounded-xl overflow-hidden border border-white/10 group">
+          <!-- Search Bar Overlay -->
+          <div class="absolute top-4 left-4 right-4 z-50">
+            <el-input
+              id="depot-search-input"
+              v-model="searchKeyword"
+              placeholder="搜索地点/社区/楼盘..."
+              class="dialog-search-input shadow-2xl"
+              clearable
+            >
+              <template #prefix><el-icon class="text-gray-400"><Search /></el-icon></template>
+            </el-input>
           </div>
-          <div class="flex gap-2">
-            <el-button size="small" @click="cancelDepotEdit" :icon="Close" circle />
-            <el-button type="primary" size="small" @click="saveDepot" :loading="savingDepot" :disabled="!tempDepotCoords" class="px-6">保存选址</el-button>
+
+          <!-- Dialog Map Container -->
+          <div id="dialog-map-container" class="w-full h-full"></div>
+
+          <!-- Selection Info Overlay -->
+          <div v-if="tempDepotSelection" class="absolute bottom-6 left-6 z-50 bg-[#0f172a]/90 backdrop-blur-md border border-white/10 p-4 rounded-xl shadow-2xl animate-in fade-in slide-in-from-left-4">
+             <div class="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">已选坐标:</div>
+             <div class="text-sm font-mono text-indigo-300 font-bold mb-2">
+                {{ tempDepotSelection.lng.toFixed(6) }}, {{ tempDepotSelection.lat.toFixed(6) }}
+             </div>
+             <div class="text-xs text-gray-400 flex items-center gap-1">
+               <el-icon><Location /></el-icon> {{ tempDepotSelection.name || '请选择或搜索中心点' }}
+             </div>
+             <div class="text-[10px] text-gray-500 mt-2 italic">请在地图上点击或搜索</div>
           </div>
-          <div v-if="tempDepotCoords" class="text-[10px] text-gray-500 font-mono">
-            已选坐标: [{{ tempDepotCoords.lng.toFixed(6) }}, {{ tempDepotCoords.lat.toFixed(6) }}]
+          <div v-else class="absolute bottom-6 left-6 z-50 bg-[#0f172a]/80 p-3 rounded-lg border border-white/5 text-[10px] text-gray-400">
+             请在地图上点击或使用上方搜索框选取仓库中心点
           </div>
         </div>
-      </main>
+
+        <template #footer>
+          <div class="flex justify-end gap-3 pt-4 border-t border-white/5">
+            <el-button @click="showDepotDialog = false" class="px-6 rounded-lg bg-gray-500/10 border-white/5 hover:bg-gray-500/20 text-gray-400">取消</el-button>
+            <el-button 
+              type="primary" 
+              class="px-8 rounded-lg font-bold bg-[#10b981] border-none hover:bg-[#059669] shadow-lg shadow-green-900/30" 
+              @click="confirmSearchDepot"
+              :disabled="!tempDepotSelection"
+              :loading="savingDepot"
+            >
+              确认该位置
+            </el-button>
+          </div>
+        </template>
+      </el-dialog>
 
       <!-- Right/Bottom Panel: Route Step Management (Drag & Drop) -->
       <transition name="slide">
@@ -169,7 +214,7 @@
           </div>
           
           <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
-            <!-- Simulated draggable list -->
+            <!-- Route nodes draggable list (data from backend dispatch result) -->
             <div
               v-for="(node, index) in activeRouteNodes"
               :key="node.recordId"
@@ -184,8 +229,8 @@
                 <el-icon><Grid /></el-icon>
               </div>
               <div class="flex justify-between items-center text-sm mb-1">
-                <span class="font-bold text-white">{{ node.communityName }}</span>
-                <span class="bg-indigo-500/20 text-indigo-300 text-[10px] px-1.5 py-0.5 rounded">第 {{ index + 1 }} 站</span>
+                <span class="font-bold text-white break-all">{{ node.address || node.communityName }}</span>
+                <span class="bg-indigo-500/20 text-indigo-300 text-[10px] px-1.5 py-0.5 rounded flex-shrink-0">第 {{ index + 1 }} 站</span>
               </div>
               <div class="text-[11px] text-gray-400 flex justify-between">
                 <span>预期到达(ETA): {{ extractTime(node.eta) }}</span>
@@ -244,7 +289,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid, Checked, UserFilled } from '@element-plus/icons-vue'
+import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid, Checked, UserFilled, Search } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
@@ -253,7 +298,7 @@ import { registerAdmin, getDepot, updateDepot } from '@/api/admin'
 import CommanderAudit from './CommanderAudit.vue'
 import VehicleManagement from './VehicleManagement.vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
-import { Location, Close, HomeFilled } from '@element-plus/icons-vue'
+import { Location } from '@element-plus/icons-vue'
 import lottie from 'lottie-web'
 
 const router = useRouter()
@@ -288,14 +333,143 @@ const currentRoutePlanId = ref<number | null>(null)
 let mainMap: any = null
 let AMapInstance: any = null
 const markers: any[] = []
+const orderMarkers = ref<any[]>([])
 const polylines: any[] = []
 let depotMarker: any = null
 
+// Dialog Map instances
+let dialogMap: any = null
+let dialogMarker: any = null
+
 // Depot State
-const depotInfo = ref<any>({ name: '配送中心', lng: 121.4737, lat: 31.2304 })
-const isEditingDepot = ref(false)
+const depotInfo = ref<any>({ name: '配送中心', lng: 121.4737, lat: 31.2304, address: '' })
 const savingDepot = ref(false)
-const tempDepotCoords = ref<any>(null)
+const showDepotDialog = ref(false)
+const searchKeyword = ref('')
+const tempDepotSelection = ref<any>(null)
+
+
+const openDepotDialog = () => {
+  showDepotDialog.value = true
+  searchKeyword.value = ''
+  tempDepotSelection.value = {
+    lng: depotInfo.value.lng,
+    lat: depotInfo.value.lat,
+    name: depotInfo.value.name,
+    address: depotInfo.value.address
+  }
+}
+
+const initDialogMap = async () => {
+  if (!AMapInstance) await initAMapLoader()
+  
+  await nextTick()
+  const container = document.getElementById('dialog-map-container')
+  if (!container) return
+
+  dialogMap = new AMapInstance.Map('dialog-map-container', {
+    zoom: 14,
+    center: [tempDepotSelection.value.lng, tempDepotSelection.value.lat],
+    mapStyle: 'amap://styles/darkblue'
+  })
+
+  // 1. Initial Marker
+  updateDialogMarker(tempDepotSelection.value.lng, tempDepotSelection.value.lat)
+
+  // 2. Click to Pick
+  dialogMap.on('click', (e: any) => {
+    const lng = e.lnglat.getLng()
+    const lat = e.lnglat.getLat()
+    
+    tempDepotSelection.value = {
+      ...tempDepotSelection.value,
+      lng,
+      lat,
+      name: '自定义位置'
+    }
+    updateDialogMarker(lng, lat)
+    
+    // Reverse Geocoding to get address (Optional but nice)
+    const geocoder = new AMapInstance.Geocoder()
+    geocoder.getAddress([lng, lat], (status: string, result: any) => {
+      if (status === 'complete' && result.regeocode) {
+        tempDepotSelection.value.address = result.regeocode.formattedAddress
+        tempDepotSelection.value.name = result.regeocode.addressComponent.neighborhood || result.regeocode.addressComponent.street
+      }
+    })
+  })
+
+  // 3. Autocomplete Search
+  const auto = new AMapInstance.Autocomplete({
+    input: 'depot-search-input'
+  })
+
+  auto.on('select', (e: any) => {
+    const { poi } = e
+    if (poi && poi.location) {
+      const lng = poi.location.lng
+      const lat = poi.location.lat
+      tempDepotSelection.value = {
+        name: poi.name,
+        address: poi.district + poi.address,
+        lng,
+        lat
+      }
+      dialogMap.setCenter([lng, lat])
+      dialogMap.setZoom(16)
+      updateDialogMarker(lng, lat)
+    }
+  })
+}
+
+const updateDialogMarker = (lng: number, lat: number) => {
+  if (!dialogMap || !AMapInstance) return
+  if (dialogMarker) dialogMap.remove(dialogMarker)
+
+  dialogMarker = new AMapInstance.Marker({
+    position: [lng, lat],
+    content: `
+      <div class="relative scale-125">
+        <div class="bg-indigo-500 w-4 h-4 rounded-full border-2 border-white shadow-lg animate-pulse"></div>
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-1">
+           <div class="bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-md whitespace-nowrap shadow-xl border border-indigo-400/50">
+             仓库选点
+           </div>
+        </div>
+      </div>
+    `,
+    offset: new AMapInstance.Pixel(-8, -8)
+  })
+  dialogMap.add(dialogMarker)
+}
+
+const destroyDialogMap = () => {
+  if (dialogMap) {
+    dialogMap.destroy()
+    dialogMap = null
+  }
+  dialogMarker = null
+}
+
+const confirmSearchDepot = async () => {
+  if (!tempDepotSelection.value) return
+  savingDepot.value = true
+  try {
+    const payload = {
+      ...tempDepotSelection.value,
+      id: 1 // Assume singleton depot for now
+    }
+    await updateDepot(payload)
+    depotInfo.value = { ...depotInfo.value, ...payload }
+    ElMessage.success('仓库位置更新成功')
+    showDepotDialog.value = false
+    renderDepotOnMap()
+  } catch (err) {
+    console.error('Update depot failed', err)
+  } finally {
+    savingDepot.value = false
+  }
+}
 
 const colors = ['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444']
 
@@ -340,21 +514,24 @@ const handleAdminRegister = async () => {
 const fetchData = async () => {
   try {
     const [vRes, oRes, dRes]: any = await Promise.all([
-      getVehiclePage({ page: 1, size: 100, status: 1 }).catch(() => ({ data: { records: [] } })),
-      getOrderPool().catch(() => ({ data: [] })),
-      getDepot().catch(() => ({ data: { id: 1, name: '社区团购总仓', lng: 121.4737, lat: 31.2304 } }))
+      getVehiclePage({ page: 1, size: 100, status: 1 }),
+      getOrderPool(),
+      getDepot()
     ])
     
-    // 支持 Result 包装类或直接数据体
-    vehicles.value = vRes?.data?.records || vRes?.records || []
-    orders.value = oRes?.data || oRes || []
-    depotInfo.value = dRes?.data || dRes || { id: 1, name: '社区团购总仓', lng: 121.4737, lat: 31.2304 }
+    // request.ts 拦截器已将 Result.data 解包，直接按实际结构取用
+    vehicles.value = vRes?.records || []
+    orders.value = oRes || []
+    if (dRes) {
+      depotInfo.value = dRes
+    }
 
     selectedVehicles.value = vehicles.value.map((v: any) => v.id)
     
-    // Update map with depot
+    // Update map with depot and order pool
     await nextTick()
     renderDepotOnMap()
+    drawOrderPoolMarkers()
   } catch (err) {
     console.error("获取系统核心数据失败", err)
     ElMessage.error('获取基础数据失败，请检查后端服务')
@@ -374,7 +551,7 @@ const initAMapLoader = async () => {
     AMapInstance = await AMapLoader.load({
       key: import.meta.env.VITE_AMAP_KEY || '', 
       version: '2.0',
-      plugins: ['AMap.Marker', 'AMap.Polyline', 'AMap.Driving'],
+      plugins: ['AMap.Marker', 'AMap.Polyline', 'AMap.Driving', 'AMap.Autocomplete', 'AMap.PlaceSearch', 'AMap.Geocoder'],
     })
     return AMapInstance
   } catch (e) {
@@ -403,17 +580,6 @@ const initMap = async () => {
       mapStyle: 'amap://styles/darkblue'
     })
 
-    // Listen for map clicks during depot editing
-    mainMap.on('click', (e: any) => {
-      if (isEditingDepot.value) {
-        tempDepotCoords.value = {
-          lng: e.lnglat.getLng(),
-          lat: e.lnglat.getLat()
-        }
-        updateTempDepotMarker()
-      }
-    })
-
     renderDepotOnMap()
   } catch (err) {
     console.warn("初始化地图失败", err)
@@ -431,10 +597,10 @@ const renderDepotOnMap = () => {
     position: [depotInfo.value.lng, depotInfo.value.lat],
     title: depotInfo.value.name,
     content: `
-      <div class="depot-marker scale-150">
-        <div class="animate-ping absolute inset-0 rounded-full bg-red-400 opacity-75"></div>
-        <div class="relative bg-red-600 rounded-full p-2 border-2 border-white shadow-[0_0_20px_rgba(239,68,68,0.8)]">
-           <svg viewBox="0 0 1024 1024" width="20" height="20" class="fill-white"><path d="M946.5 505L534.6 93.4a31.3 31.3 0 0 0-44.3 0L77.5 505a31.2 31.2 0 0 0 22.2 53.2h81v359.1a31.3 31.3 0 0 0 31.3 31.3h211.5V672.4h177.3V948.7h211.5a31.3 31.3 0 0 0 31.3-31.3V558.2h81a31.2 31.2 0 0 0 22.2-53.2z"></path></svg>
+      <div class="depot-marker scale-110">
+        <div class="animate-ping absolute inset-0 rounded-full bg-red-400/50 opacity-75"></div>
+        <div class="relative bg-red-600 rounded-full p-2 border-2 border-white shadow-[0_0_15px_rgba(239,68,68,0.6)]">
+           <svg viewBox="0 0 1024 1024" width="18" height="18" class="fill-white"><path d="M946.5 505L534.6 93.4a31.3 31.3 0 0 0-44.3 0L77.5 505a31.2 31.2 0 0 0 22.2 53.2h81v359.1a31.3 31.3 0 0 0 31.3 31.3h211.5V672.4h177.3V948.7h211.5a31.3 31.3 0 0 0 31.3-31.3V558.2h81a31.2 31.2 0 0 0 22.2-53.2z"></path></svg>
         </div>
       </div>
     `,
@@ -444,66 +610,28 @@ const renderDepotOnMap = () => {
   mainMap.add(depotMarker)
 }
 
-const updateTempDepotMarker = () => {
-  if (!mainMap || !AMapInstance || !tempDepotCoords.value) return
+const drawOrderPoolMarkers = () => {
+  if (!mainMap || !AMapInstance) return
   
-  if (depotMarker) mainMap.remove(depotMarker)
+  // Clear old order markers
+  orderMarkers.value.forEach((m: any) => mainMap.remove(m))
+  orderMarkers.value = []
 
-  depotMarker = new AMapInstance.Marker({
-    position: [tempDepotCoords.value.lng, tempDepotCoords.value.lat],
-    content: `
-      <div class="depot-marker scale-150 animate-bounce">
-        <div class="relative bg-indigo-600 rounded-full p-2 border-2 border-white shadow-[0_0_20px_rgba(99,102,241,0.8)] text-white text-[10px] flex items-center justify-center font-bold">
-           选址中
-        </div>
-      </div>
-    `,
-    offset: new AMapInstance.Pixel(-10, -10),
-    zIndex: 101
-  })
-  mainMap.add(depotMarker)
-}
-
-const toggleDepotEdit = () => {
-  isEditingDepot.value = !isEditingDepot.value
-  if (!isEditingDepot.value) {
-    cancelDepotEdit()
-  } else {
-    tempDepotCoords.value = null
-    ElMessage.info('请在地图上点击选择配送中心位置')
-  }
-}
-
-const cancelDepotEdit = () => {
-  isEditingDepot.value = false
-  tempDepotCoords.value = null
-  renderDepotOnMap()
-}
-
-const saveDepot = async () => {
-  if (!tempDepotCoords.value) return
-  savingDepot.value = true
-  try {
-    await updateDepot({
-      id: 1,
-      name: depotInfo.value.name,
-      address: depotInfo.value.address,
-      lng: tempDepotCoords.value.lng,
-      lat: tempDepotCoords.value.lat
+  orders.value.forEach(order => {
+    if (!order.lng || !order.lat) return
+    const marker = new AMapInstance.Marker({
+      position: [Number(order.lng), Number(order.lat)],
+      title: order.communityName,
+      content: `
+        <div style="width: 12px; height: 12px; background: rgba(168, 85, 247, 0.4); border: 2px solid rgba(168, 85, 247, 0.8); border-radius: 50%; box-shadow: 0 0 10px rgba(168, 85, 247, 0.3)"></div>
+      `,
+      offset: new AMapInstance.Pixel(-6, -6)
     })
-    
-    depotInfo.value.lng = tempDepotCoords.value.lng
-    depotInfo.value.lat = tempDepotCoords.value.lat
-    
-    ElMessage.success('配送中心起效选址更新成功')
-    isEditingDepot.value = false
-    renderDepotOnMap()
-  } catch (err) {
-    console.error('Failed to save depot:', err)
-  } finally {
-    savingDepot.value = false
-  }
+    orderMarkers.value.push(marker)
+    mainMap.add(marker)
+  })
 }
+
 
 const renderLottie = () => {
   const container = document.getElementById('lottie-container')
@@ -536,20 +664,17 @@ const handleTriggerAI = async () => {
       vehicleIds: selectedVehicles.value
     }
     
-    // 1. 触发 AI 算法
+    // 1. 触发 AI 算法 (拦截器已解包 Result.data，直接拿到 { batchNo, message })
     const aiRes: any = await triggerAIDispatch(payload)
-    const batchNo = aiRes?.batchNo || aiRes?.data?.batchNo
+    const batchNo = aiRes?.batchNo
     
     if (!batchNo) {
       throw new Error('未获取到有效的批次号')
     }
 
-    // 2. 模拟 DRL 计算延迟 (提升用户体验中的交互感)
-    await new Promise(r => setTimeout(r, 2000))
-    
-    // 3. 拉取最新的路径规划结果
+    // 2. 拉取最新的路径规划结果 (拦截器已解包，planRes 直接是路线数组)
     const planRes: any = await getDispatchPlan(batchNo)
-    routePlanResult.value = planRes?.data || planRes || []
+    routePlanResult.value = Array.isArray(planRes) ? planRes : []
 
     ElMessage.success('DRL 算法路径优化完成！')
     
@@ -591,17 +716,29 @@ const drawRoutesOnMap = () => {
   routePlanResult.value.forEach((route, vIndex) => {
     const color = colors[vIndex % colors.length]
     
+    // Tracking overlapping coordinates to apply an offset
+    const coordinateCounts: Record<string, number> = {}
+    
     // 1. Draw markers for each node
     route.nodes.forEach((node: any, idx: number) => {
+      const coordKey = `${node.lng},${node.lat}`
+      const overlapIndex = coordinateCounts[coordKey] || 0
+      coordinateCounts[coordKey] = overlapIndex + 1
+
+      // Cascade identical coords so they don't cover each other completely
+      const offsetX = -12 + (overlapIndex * 8)
+      const offsetY = -12 - (overlapIndex * 8)
+
       const marker = new AMapInstance.Marker({
         position: [node.lng, node.lat],
-        title: `${node.communityName} (第${node.visitSequence}站)`,
+        title: `${node.communityName} (第${node.visitSequence || idx + 1}站)`,
         content: `
           <div style="background: ${color}; color: #fff; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid #fff; box-shadow: 0 0 10px ${color}">
             ${idx + 1}
           </div>
         `,
-        offset: new AMapInstance.Pixel(-12, -12)
+        offset: new AMapInstance.Pixel(offsetX, offsetY),
+        zIndex: 100 + idx
       })
       markers.push(marker)
       mainMap.add(marker)
@@ -774,11 +911,83 @@ onUnmounted(() => {
 .depot-marker {
   cursor: pointer;
   z-index: 100;
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+:deep(.search-input) .el-input__wrapper {
+  background-color: rgba(2, 6, 23, 0.6) !important;
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3) inset !important;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+:deep(.el-autocomplete-suggestion) {
+  background-color: #0f172a !important;
+  border: 1px solid rgba(99, 102, 241, 0.2) !important;
+  border-radius: 12px !important;
+}
+
+:deep(.el-autocomplete-suggestion li) {
+  color: #cbd5e1 !important;
+  padding: 10px 15px !important;
+}
+
+:deep(.el-autocomplete-suggestion li:hover) {
+  background-color: rgba(99, 102, 241, 0.1) !important;
 }
 
 :deep(.premium-dialog) {
   background: #0f172a !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  border-radius: 1.5rem !important;
 }
+
+:deep(.premium-dialog .el-dialog__title) {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+/* Redesigned Location Picker Dialog */
+:deep(.location-picker-dialog) {
+  background: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 1.5rem !important;
+}
+
+:deep(.location-picker-dialog .el-dialog__header) {
+  margin-right: 0;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:deep(.location-picker-dialog .el-dialog__title) {
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+:deep(.location-picker-dialog .el-dialog__body) {
+  padding: 0;
+}
+
+:deep(.location-picker-dialog .el-dialog__footer) {
+  padding: 16px 24px 24px;
+}
+
+:deep(.dialog-search-input) .el-input__wrapper {
+  background-color: white !important;
+  border-radius: 99px !important;
+  padding: 10px 20px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+
+:deep(.dialog-search-input) .el-input__inner {
+  color: #1e293b !important;
+  font-size: 14px;
+}
+
+:deep(.dialog-search-input) .el-input__inner::placeholder {
+  color: #94a3b8;
+}
+
 </style>

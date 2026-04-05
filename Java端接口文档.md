@@ -228,18 +228,20 @@
           {
             "recordId": 1001,
             "orderId": 101,
-            "communityName": "幸福小区",
-            "lng": 116.397428,
-            "lat": 39.90923,
+            "communityName": "外滩九里",
+            "address": "上海市黄浦区中山南路566号",
+            "lng": 121.498, 
+            "lat": 31.229,
             "visitSequence": 1,      // 访问顺序：第1站
             "eta": "2026-03-08 08:15:00"
           },
           {
             "recordId": 1002,
             "orderId": 105,
-            "communityName": "阳光家园",
-            "lng": 116.410000,
-            "lat": 39.92000,
+            "communityName": "静安豪景",
+            "address": "上海市静安区武定路555号",
+            "lng": 121.450, 
+            "lat": 31.235,
             "visitSequence": 2,      // 访问顺序：第2站
             "eta": "2026-03-08 08:40:00"
           }
