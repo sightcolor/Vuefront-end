@@ -6,13 +6,31 @@
   font-weight: 400;
 
   color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f8fafc;
+  --el-text-color-primary: #1e293b;
+  --el-text-color-regular: #475569;
+  --glass-bg: rgba(255, 255, 255, 0.8);
+  --glass-bg-deep: rgba(255, 255, 255, 0.95);
+  
+  color: var(--el-text-color-primary);
+  background-color: var(--el-bg-color);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html.dark {
+  --el-bg-color: #1a1a1a;
+  --el-bg-color-page: #0a0f18;
+  --el-text-color-primary: rgba(255, 255, 255, 0.87);
+  --el-text-color-regular: #cbd5e1;
+  --glass-bg: rgba(30, 41, 59, 0.6);
+  --glass-bg-deep: rgba(15, 23, 42, 0.8);
+  color: rgba(255, 255, 255, 0.87);
+  background-color: #242424;
 }
 
 body {
@@ -21,6 +39,10 @@ body {
   place-items: center;
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--el-bg-color-page);
+}
+
+html.dark body {
   /* Glassmorphism theme preset background */
   background: radial-gradient(circle at 50% 50%, #1e293b, #0f172a);
 }
@@ -31,4 +53,76 @@ body {
   min-height: 100vh;
   margin: 0 auto;
   padding: 0;
+}
+
+/* ===== Light / Dark Theme Toggle ===== */
+/* Remove old hacky invert filter */
+/* Enforce Element Plus dark variables natively */
+
+html:not(.dark) .bg-\[\#0a0f18\],
+html:not(.dark) .bg-\[\#0f172a\],
+html:not(.dark) .bg-\[\#111827\],
+html:not(.dark) .bg-\[\#1e293b\],
+html:not(.dark) .bg-\[\#1e293b\]\/60,
+html:not(.dark) .bg-\[\#1e293b\]\/50,
+html:not(.dark) .bg-\[\#1e293b\]\/40,
+html:not(.dark) .bg-\[\#0f172a\]\/80,
+html:not(.dark) .bg-\[\#0f172a\]\/60,
+html:not(.dark) .bg-\[\#0f172a\]\/40,
+html:not(.dark) .bg-\[\#0a0f18\]\/80,
+html:not(.dark) .bg-\[\#111827\]\/90,
+html:not(.dark) .bg-\[\#111827\]\/50 {
+  background-color: white !important;
+  backdrop-filter: none;
+}
+
+html:not(.dark) .text-white,
+html:not(.dark) .text-gray-200,
+html:not(.dark) .text-gray-300 {
+  color: var(--el-text-color-primary) !important;
+}
+
+html:not(.dark) .glass-section,
+html:not(.dark) .glass-card,
+html:not(.dark) .glass-table-container {
+  background: var(--el-bg-color) !important;
+  border-color: var(--el-border-color-light) !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+  color: var(--el-text-color-primary) !important;
+}
+
+/* Force standard Element-Plus light tables by overriding dark custom CSS */
+html:not(.dark) .custom-table {
+  --el-table-bg-color: var(--el-bg-color) !important;
+  --el-table-tr-bg-color: var(--el-bg-color) !important;
+  --el-table-header-bg-color: var(--el-fill-color-light) !important;
+  --el-table-text-color: var(--el-text-color-regular) !important;
+  --el-table-border-color: var(--el-border-color-lighter) !important;
+}
+
+html:not(.dark) .text-gray-400,
+html:not(.dark) .text-gray-500,
+html:not(.dark) .text-indigo-300,
+html:not(.dark) .text-purple-300 {
+  color: var(--el-text-color-regular) !important;
+}
+
+html:not(.dark) .text-gray-200 {
+  color: var(--el-text-color-primary) !important;
+}
+
+/* Ensure text inputs and panels look native */
+html:not(.dark) {
+  --el-bg-color: #ffffff !important;
+  --el-bg-color-page: #ffffff !important;
+  --el-text-color-primary: #1e293b !important;
+  --el-text-color-regular: #475569 !important;
+  --el-fill-color-light: #ffffff !important;
+  --el-fill-color-blank: #ffffff !important;
+  --el-mask-color: rgba(255, 255, 255, 0.9);
+}
+
+.theme-transition,
+.theme-transition * {
+  transition: background 0.4s ease, color 0.4s ease, border-color 0.4s ease;
 }

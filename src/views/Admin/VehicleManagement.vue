@@ -1,9 +1,9 @@
 <template>
-  <div class="vehicle-management h-full flex flex-col bg-[#0a0f18] text-gray-200">
+  <div class="vehicle-management h-full flex flex-col bg-[var(--el-bg-color-page)] text-[var(--el-text-color-primary)]">
     <!-- Header Area -->
-    <div class="p-6 flex justify-between items-center bg-[#111827]/50 backdrop-blur border-b border-indigo-500/20">
+    <div class="p-6 flex justify-between items-center bg-[var(--el-bg-color)]/50 backdrop-blur border-b border-indigo-500/20">
       <div>
-        <h2 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-300">
+        <h2 class="text-xl font-bold text-indigo-400">
           运力资源调度中心
         </h2>
         <p class="text-xs text-gray-400 mt-1 uppercase tracking-widest">Vehicle & Driver Asset Management</p>
@@ -28,7 +28,7 @@
         <div class="text-2xl font-bold text-orange-400">{{ vehicleList.filter(v => v.status === 2).length }}</div>
       </div>
       <div class="stat-card">
-        <div class="text-gray-400 text-xs">维修/报备</div>
+        <div class="text-gray-400 text-xs">维修/休息</div>
         <div class="text-2xl font-bold text-gray-500">{{ vehicleList.filter(v => v.status === 0).length }}</div>
       </div>
     </div>
@@ -55,12 +55,12 @@
 
     <!-- Table Container -->
     <div class="flex-1 overflow-hidden px-6 pb-6">
-      <div class="h-full bg-[#111827]/80 rounded-2xl border border-indigo-500/10 shadow-2xl flex flex-col">
+      <div class="h-full bg-[var(--el-bg-color)] rounded-2xl border border-[var(--el-border-color-light)] shadow-xl flex flex-col">
         <el-table 
           :data="vehicleList" 
           v-loading="loading" 
           height="100%"
-          class="premium-table"
+          class="flex-1"
         >
           <el-table-column prop="plateNo" label="车牌号" min-width="120">
             <template #default="{ row }">
@@ -102,7 +102,7 @@
         </el-table>
 
         <!-- Pagination -->
-        <div class="p-4 border-t border-white/5 flex justify-between items-center">
+        <div class="p-4 border-t border-[var(--el-border-color-light)] flex justify-between items-center bg-[var(--glass-bg)]">
           <span class="text-xs text-gray-500 tracking-wider">SYSTEM CONNECTED: ONLINE</span>
           <el-pagination
             v-model:current-page="queryParams.page"
@@ -148,7 +148,7 @@
           <el-form-item label="执证司机" prop="driverName">
             <el-input v-model="form.driverName" placeholder="姓名" />
           </el-form-item>
-          <el-form-item label="联系频率" prop="driverPhone">
+          <el-form-item label="联系方式" prop="driverPhone">
             <el-input v-model="form.driverPhone" placeholder="手机号" />
           </el-form-item>
           <el-form-item label="算法约束载重 (kg)" prop="maxCapacity">
@@ -197,12 +197,12 @@ const getList = async () => {
   loading.value = true
   try {
     const res: any = await getVehiclePage(queryParams)
-    if (res.data && res.data.records) {
-      vehicleList.value = res.data.records
-      total.value = res.data.total
-    } else {
-      vehicleList.value = res.records || []
-      total.value = res.total || 0
+    vehicleList.value = res.records || []
+    total.value = res.total || 0
+    // If backend total is 0 but we have records (interceptor issue or first load), 
+    // fall back to list length for visual consistency in simple cases.
+    if (total.value === 0 && vehicleList.value.length > 0) {
+      total.value = vehicleList.value.length
     }
   } catch (error) {
     console.error('Failed to fetch vehicle list:', error)
@@ -359,11 +359,11 @@ onMounted(() => {
 }
 
 .stat-card {
-  background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
-  border: 1px solid rgba(79, 70, 229, 0.2);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
   padding: 1.25rem;
   border-radius: 1rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--el-box-shadow-light);
 }
 
 .premium-btn {
@@ -384,16 +384,7 @@ onMounted(() => {
   color: #818cf8;
 }
 
-/* Table Style Overrides */
-:deep(.premium-table) {
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: rgba(30, 41, 59, 0.5);
-  --el-table-border-color: rgba(255, 255, 255, 0.05);
-  --el-table-header-text-color: #94a3b8;
-  --el-table-text-color: #cbd5e1;
-  border: none;
-}
+
 
 :deep(.el-table__header) th {
   text-transform: uppercase;
@@ -411,39 +402,7 @@ onMounted(() => {
 }
 
 /* Input & Select */
-:deep(.premium-input) .el-input__wrapper,
-:deep(.premium-input) .el-select__wrapper {
-  background-color: rgba(15, 23, 42, 0.8);
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2) inset !important;
-  border-radius: 8px;
-}
 
-/* Pagination */
-:deep(.premium-pagination) button,
-:deep(.premium-pagination) .el-pager li {
-  background-color: transparent;
-  color: #64748b;
-}
-
-:deep(.premium-pagination) .el-pager li.is-active {
-  color: #818cf8;
-  font-weight: bold;
-}
-</style>
-
-<style>
-/* Global styles for dark modal */
-.premium-modal {
-  background: #0f172a !important;
-  border: 1px solid rgba(99, 102, 241, 0.2);
-  border-radius: 1.5rem !important;
-}
-
-.premium-modal .el-dialog__title {
-  color: #e2e8f0;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
 
 .premium-modal .el-form-item__label {
   color: #94a3b8 !important;
@@ -457,8 +416,6 @@ onMounted(() => {
 }
 
 .premium-confirm {
-  background: #0f172a !important;
-  border: 1px solid rgba(239, 68, 68, 0.3) !important;
   border-radius: 1rem !important;
 }
 </style>

@@ -15,3 +15,18 @@ export function getOrderPage(params: any) {
     params
   })
 }
+
+export function submitOrderWithItems(data: any) {
+  return request({
+    url: '/api/commander/order/with-items',
+    method: 'post',
+    data
+  })
+}
+
+export function getProductList() {
+  return request({
+    url: '/api/commander/product/list',
+    method: 'get'
+  })
+}

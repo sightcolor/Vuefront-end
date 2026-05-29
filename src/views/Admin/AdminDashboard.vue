@@ -1,16 +1,20 @@
 <template>
-  <div class="admin-dashboard text-white overflow-hidden bg-[#0a0f18] h-screen w-screen relative font-sans flex flex-col">
+  <div class="admin-dashboard text-[var(--el-text-color-primary)] overflow-hidden bg-[var(--el-bg-color-page)] h-screen w-screen relative font-sans flex flex-col">
     <!-- Navbar -->
-    <header class="h-16 border-b border-indigo-500/30 bg-[#0f172a]/80 backdrop-blur flex items-center justify-between px-6 z-20 shadow-lg shadow-indigo-900/20">
+    <header class="h-16 border-b border-[var(--el-border-color-light)] bg-[var(--glass-bg)] backdrop-blur flex items-center justify-between px-6 z-20 shadow-sm">
       <div class="flex items-center gap-3">
         <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold">DRL</div>
-        <h1 class="text-xl font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-blue-300 to-indigo-100">
+        <h1 class="text-xl font-bold tracking-wider text-indigo-600 dark:text-indigo-400">
           智能调度中心
         </h1>
       </div>
       <div class="flex items-center gap-4">
-        <el-tag type="success" effect="dark" class="animate-pulse">系统运行中</el-tag>
-        <el-button @click="logout" type="danger" link>
+        <el-tag type="success" effect="dark" class="animate-pulse mr-2">系统运行中</el-tag>
+        
+        <el-icon v-if="isLight" @click="toggleTheme" class="cursor-pointer text-xl hover:text-indigo-400 transition-colors"><Moon /></el-icon>
+        <el-icon v-else @click="toggleTheme" class="cursor-pointer text-xl hover:text-indigo-400 transition-colors text-orange-400"><Sunny /></el-icon>
+
+        <el-button @click="logout" type="danger" link class="ml-2">
           <el-icon class="mr-1"><SwitchButton /></el-icon> 退出登录
         </el-button>
       </div>
@@ -18,7 +22,7 @@
 
     <div class="flex flex-1 relative overflow-hidden h-full z-10">
       <!-- Left Sidebar Navigation -->
-      <nav class="w-20 bg-[#0f172a] border-r border-indigo-500/20 flex flex-col items-center py-6 gap-8 z-30">
+      <nav class="w-20 bg-[var(--el-bg-color)] border-r border-[var(--el-border-color-light)] flex flex-col items-center py-6 gap-8 z-30 shadow-sm">
         <div 
           class="nav-item" 
           :class="{ active: currentView === 'dispatch' }"
@@ -46,6 +50,45 @@
             <el-icon :size="24"><Van /></el-icon>
           </el-tooltip>
         </div>
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'order' }"
+          @click="currentView = 'order'"
+        >
+          <el-tooltip content="历史订单" placement="right">
+            <el-icon :size="24"><Tickets /></el-icon>
+          </el-tooltip>
+        </div>
+        
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'product' }"
+          @click="currentView = 'product'"
+        >
+          <el-tooltip content="商品与SKU" placement="right">
+            <el-icon :size="24"><Goods /></el-icon>
+          </el-tooltip>
+        </div>
+        
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'exception' }"
+          @click="currentView = 'exception'"
+        >
+          <el-tooltip content="异常工单看板" placement="right">
+            <el-icon :size="24"><Warning /></el-icon>
+          </el-tooltip>
+        </div>
+
+        <div 
+          class="nav-item" 
+          :class="{ active: currentView === 'log' }"
+          @click="currentView = 'log'"
+        >
+          <el-tooltip content="管理员审计日志" placement="right">
+            <el-icon :size="24"><Document /></el-icon>
+          </el-tooltip>
+        </div>
 
         <div 
           class="nav-item depot-nav" 
@@ -54,6 +97,18 @@
         >
           <el-tooltip content="配置仓库/起点" placement="right">
             <el-icon :size="24"><Location /></el-icon>
+          </el-tooltip>
+        </div>
+        
+        <div 
+          class="nav-item"
+          @click="toggleTheme"
+        >
+          <el-tooltip content="明暗主题切换" placement="right">
+            <el-icon :size="24">
+              <Sunny v-if="!isLight" />
+              <Moon v-else />
+            </el-icon>
           </el-tooltip>
         </div>
         
@@ -80,12 +135,12 @@
           <h2 class="text-sm uppercase tracking-widest text-indigo-400 mb-4 font-semibold flex items-center gap-2">
             <el-icon><Van /></el-icon> 运力池状态
           </h2>
-          <div v-for="v in vehicles" :key="v.id" class="p-3 mb-3 rounded-xl bg-[#1e293b]/50 border border-white/5 hover:border-indigo-400/30 transition-colors cursor-pointer" :class="{ 'ring-1 ring-indigo-500': selectedVehicles.includes(v.id) }" @click="toggleVehicle(v.id)">
+          <div v-for="v in vehicles" :key="v.id" class="p-3 mb-3 rounded-xl bg-[var(--glass-bg)] border border-[var(--el-border-color-light)] hover:border-indigo-400/30 transition-colors cursor-pointer" :class="{ 'ring-1 ring-indigo-500': selectedVehicles.includes(v.id) }" @click="toggleVehicle(v.id)">
             <div class="flex justify-between items-center mb-1">
-              <span class="font-bold text-gray-200">{{ v.plateNo }} <span v-if="v.driverName" class="text-xs text-gray-500 font-normal ml-1">({{ v.driverName }})</span></span>
+              <span class="font-bold text-[var(--el-text-color-primary)]">{{ v.plateNo }} <span v-if="v.driverName" class="text-xs text-[var(--el-text-color-secondary)] font-normal ml-1">({{ v.driverName }})</span></span>
               <el-tag size="small" type="primary" effect="dark">最大容量: {{ v.maxCapacity || 500 }}k</el-tag>
             </div>
-            <div class="w-full bg-gray-700/50 rounded-full h-1.5 mt-2 overflow-hidden">
+            <div class="w-full bg-[var(--el-fill-color-dark)] dark:bg-gray-700/50 rounded-full h-1.5 mt-2 overflow-hidden">
               <div class="bg-indigo-500 h-1.5 rounded-full" style="width: 100%"></div>
             </div>
           </div>
@@ -93,7 +148,7 @@
         </div>
 
         <!-- Orders Pool -->
-        <div class="flex-1 overflow-y-auto p-4 custom-scrollbar border-t border-indigo-500/20 bg-gradient-to-b from-transparent to-[#0a0f18]/50">
+        <div class="flex-1 overflow-y-auto p-4 custom-scrollbar border-t border-[var(--el-border-color-light)]">
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-sm uppercase tracking-widest text-purple-400 font-semibold flex items-center gap-2">
               <el-icon><Tickets /></el-icon> 待规划订单
@@ -101,8 +156,8 @@
             <el-tag size="small" type="info" effect="dark">共 {{ orders.length }} 项</el-tag>
           </div>
           
-          <div v-for="o in orders" :key="o.orderId" class="p-3 mb-3 rounded-xl bg-[#1e293b]/50 border border-white/5 hover:border-purple-400/30 transition-colors relative">
-            <h3 class="font-semibold text-gray-200 text-sm mb-1">{{ o.address || o.communityName }}</h3>
+          <div v-for="o in orders" :key="o.orderId" class="p-3 mb-3 rounded-xl bg-[var(--glass-bg)] border border-[var(--el-border-color-light)] hover:border-purple-400/30 transition-colors relative shadow-sm">
+            <h3 class="font-semibold text-[var(--el-text-color-primary)] text-sm mb-1">{{ o.address || o.communityName }}</h3>
             <p class="text-xs text-gray-400 flex items-center gap-1 mb-1">
               <el-icon><User /></el-icon> {{ o.commanderName }} - 需求: {{ o.demandWeight }}
             </p>
@@ -114,19 +169,17 @@
         </div>
 
         <!-- Dispatch Action -->
-        <div class="p-6 bg-[#0f172a] border-t border-indigo-500/20 flex flex-col items-center">
+        <div class="p-6 bg-[var(--el-bg-color)] border-t border-[var(--el-border-color-light)] flex flex-col items-center">
           <el-button 
             type="primary" 
             size="large" 
-            class="w-full h-14 font-bold tracking-wider text-lg shadow-lg shadow-indigo-600/40 trigger-btn group overflow-hidden relative"
+            class="w-full h-14 font-bold tracking-wider text-lg overflow-hidden relative"
             @click="handleTriggerAI"
             :loading="dispatching"
             :disabled="!vehicles.length || !orders.length"
           >
-            <!-- BTN GLOW FX -->
-            <div class="absolute inset-0 bg-white/20 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
             <span class="relative z-10 flex items-center justify-center gap-2">
-              <el-icon><Cpu /></el-icon> 🚀 一键 AI 智能排班
+              <el-icon><Cpu /></el-icon> 一键 AI 智能排班
             </span>
           </el-button>
           <p class="text-xs text-gray-500 mt-3 text-center">深度强化学习(DRL)引擎将计算最优 VRP 路径</p>
@@ -134,11 +187,11 @@
       </aside>
 
       <!-- Center Map Container -->
-      <main class="flex-1 relative h-full bg-[#0a0f18] z-0" id="map-container">
+      <main class="flex-1 relative h-full z-0" id="map-container">
         <!-- Render Map Here -->
 
         <!-- Lottie Overlay (While computing) -->
-        <div v-if="dispatching" class="absolute inset-0 bg-[#0a0f18]/80 backdrop-blur-md z-30 flex flex-col items-center justify-center">
+        <div v-if="dispatching" class="absolute inset-0 bg-[var(--glass-bg-deep)] backdrop-blur-md z-30 flex flex-col items-center justify-center">
           <div id="lottie-container" class="w-64 h-64"></div>
           <h2 class="text-2xl font-bold text-indigo-300 tracking-widest mt-4 animate-pulse">DRL 引擎规划运算中...</h2>
           <p class="text-gray-400 mt-2">正在基于车辆载重与时间窗约束进行全局路径优化</p>
@@ -174,7 +227,7 @@
           <div id="dialog-map-container" class="w-full h-full"></div>
 
           <!-- Selection Info Overlay -->
-          <div v-if="tempDepotSelection" class="absolute bottom-6 left-6 z-50 bg-[#0f172a]/90 backdrop-blur-md border border-white/10 p-4 rounded-xl shadow-2xl animate-in fade-in slide-in-from-left-4">
+          <div v-if="tempDepotSelection" class="absolute bottom-6 left-6 z-50 bg-[var(--glass-bg-deep)] backdrop-blur-md border border-[var(--var-el-border-color-light)] p-4 rounded-xl shadow-lg">
              <div class="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">已选坐标:</div>
              <div class="text-sm font-mono text-indigo-300 font-bold mb-2">
                 {{ tempDepotSelection.lng.toFixed(6) }}, {{ tempDepotSelection.lat.toFixed(6) }}
@@ -184,7 +237,7 @@
              </div>
              <div class="text-[10px] text-gray-500 mt-2 italic">请在地图上点击或搜索</div>
           </div>
-          <div v-else class="absolute bottom-6 left-6 z-50 bg-[#0f172a]/80 p-3 rounded-lg border border-white/5 text-[10px] text-gray-400">
+          <div v-else class="absolute bottom-6 left-6 z-50 bg-white/80 dark:bg-[#0f172a]/80 p-3 rounded-lg border border-[var(--el-border-color-light)] text-[10px] text-gray-500">
              请在地图上点击或使用上方搜索框选取仓库中心点
           </div>
         </div>
@@ -244,15 +297,39 @@
 
         <!-- Audit View -->
         <template v-else-if="currentView === 'audit'">
-          <main class="flex-1 bg-[#0a0f18] overflow-y-auto">
+          <main class="flex-1 overflow-y-auto">
             <CommanderAudit />
           </main>
         </template>
 
         <!-- Vehicle Management View -->
         <template v-else-if="currentView === 'vehicle'">
-          <main class="flex-1 bg-[#0a0f18] overflow-hidden">
+          <main class="flex-1 overflow-hidden">
             <VehicleManagement />
+          </main>
+        </template>
+        <!-- Order Management View -->
+        <template v-else-if="currentView === 'order'">
+          <main class="flex-1 overflow-hidden theme-transition w-full">
+            <OrderManagement />
+          </main>
+        </template>
+        <!-- Product List View -->
+        <template v-else-if="currentView === 'product'">
+          <main class="flex-1 overflow-hidden theme-transition w-full">
+            <ProductList />
+          </main>
+        </template>
+        <!-- Exception Board View -->
+        <template v-else-if="currentView === 'exception'">
+          <main class="flex-1 overflow-hidden theme-transition w-full">
+            <ExceptionBoard />
+          </main>
+        </template>
+        <!-- Audit Log View -->
+        <template v-else-if="currentView === 'log'">
+          <main class="flex-1 overflow-hidden theme-transition w-full">
+            <AuditLog />
           </main>
         </template>
       </div>
@@ -289,7 +366,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid, Checked, UserFilled, Search } from '@element-plus/icons-vue'
+import { SwitchButton, Tickets, Clock, User, Van, Cpu, Grid, Checked, UserFilled, Search, Sunny, Moon, Goods, Warning, Document } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
@@ -297,12 +374,31 @@ import { getVehiclePage, getOrderPool, triggerAIDispatch, getDispatchPlan, adjus
 import { registerAdmin, getDepot, updateDepot } from '@/api/admin'
 import CommanderAudit from './CommanderAudit.vue'
 import VehicleManagement from './VehicleManagement.vue'
+import OrderManagement from './OrderManagement.vue'
+import ProductList from './ProductList.vue'
+import ExceptionBoard from './ExceptionBoard.vue'
+import AuditLog from './AuditLog.vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
 import { Location } from '@element-plus/icons-vue'
 import lottie from 'lottie-web'
 
 const router = useRouter()
 const userStore = useUserStore()
+
+const isLight = ref(!document.documentElement.classList.contains('dark'))
+const toggleTheme = () => {
+  isLight.value = !isLight.value
+  if (isLight.value) {
+    document.documentElement.classList.remove('dark')
+  } else {
+    document.documentElement.classList.add('dark')
+  }
+}
+
+onMounted(() => {
+  // Respect current theme state, default to light if not explicitly dark
+  isLight.value = !document.documentElement.classList.contains('dark')
+})
 
 const currentView = ref('dispatch')
 watch(currentView, (newView) => {
@@ -370,7 +466,7 @@ const initDialogMap = async () => {
   dialogMap = new AMapInstance.Map('dialog-map-container', {
     zoom: 14,
     center: [tempDepotSelection.value.lng, tempDepotSelection.value.lat],
-    mapStyle: 'amap://styles/darkblue'
+    mapStyle: isLight.value ? 'amap://styles/normal' : 'amap://styles/darkblue'
   })
 
   // 1. Initial Marker
@@ -431,8 +527,8 @@ const updateDialogMarker = (lng: number, lat: number) => {
     content: `
       <div class="relative scale-125">
         <div class="bg-indigo-500 w-4 h-4 rounded-full border-2 border-white shadow-lg animate-pulse"></div>
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-1">
-           <div class="bg-indigo-600 text-white text-[10px] px-2 py-0.5 rounded-md whitespace-nowrap shadow-xl border border-indigo-400/50">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full mb-2">
+           <div class="bg-white/95 backdrop-blur text-[#4338ca] text-[11px] font-bold px-3 py-1.5 rounded-lg whitespace-nowrap shadow-[0_4px_12px_rgba(0,0,0,0.15)] border-2 border-[#4338ca] transform hover:scale-110 transition-transform">
              仓库选点
            </div>
         </div>
@@ -577,7 +673,7 @@ const initMap = async () => {
     mainMap = new AMap.Map("map-container", {
       zoom: 13,
       center: [depotInfo.value.lng, depotInfo.value.lat],
-      mapStyle: 'amap://styles/darkblue'
+      mapStyle: isLight.value ? 'amap://styles/normal' : 'amap://styles/darkblue'
     })
 
     renderDepotOnMap()
@@ -708,8 +804,8 @@ const drawRoutesOnMap = () => {
   clearMapElements()
   
   const driving = new AMapInstance.Driving({
-    map: mainMap,
-    hideMarkers: true, // Only use our custom markers
+    // 移除 map: mainMap，避免高德原生的蓝色路线自动渲染导致重叠覆盖我们自定义颜色的线
+    hideMarkers: true, 
     autoFitView: false
   })
 
@@ -762,9 +858,13 @@ const drawRoutesOnMap = () => {
           const polyline = new AMapInstance.Polyline({
             path: path,
             strokeColor: color,
-            strokeOpacity: 0.8,
-            strokeWeight: 6,
+            strokeOpacity: 0.9,
+            strokeWeight: 8,
+            isOutline: true,
+            outlineColor: '#ffffff',
+            borderWeight: 2,
             lineJoin: 'round',
+            lineCap: 'round',
             showDir: true
           })
           polylines.push(polyline)
@@ -841,6 +941,12 @@ onMounted(() => {
   initMap()
 })
 
+watch(isLight, (val) => {
+  const style = val ? 'amap://styles/normal' : 'amap://styles/darkblue'
+  if (mainMap) mainMap.setMapStyle(style)
+  if (dialogMap) dialogMap.setMapStyle(style)
+})
+
 onUnmounted(() => {
   if (mainMap) {
     mainMap.destroy()
@@ -878,18 +984,18 @@ onUnmounted(() => {
   border-radius: 0.75rem;
   cursor: pointer;
   transition: all 0.3s ease;
-  color: #6b7280;
+  color: var(--el-text-color-regular);
 }
 
 .nav-item:hover {
-  color: #818cf8;
-  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--el-color-primary);
+  background-color: var(--el-fill-color-light);
 }
 
 .nav-item.active {
-  color: #818cf8;
-  background-color: rgba(99, 102, 241, 0.1);
-  box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.2);
+  color: #fff !important;
+  background-color: var(--el-color-primary);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
 }
 
 .slide-enter-active,
@@ -915,42 +1021,42 @@ onUnmounted(() => {
 }
 
 :deep(.search-input) .el-input__wrapper {
-  background-color: rgba(2, 6, 23, 0.6) !important;
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3) inset !important;
+  background-color: var(--el-fill-color-blank) !important;
+  box-shadow: 0 0 0 1px var(--el-border-color-light) inset !important;
   border-radius: 12px;
   padding: 8px 12px;
 }
 
 :deep(.el-autocomplete-suggestion) {
-  background-color: #0f172a !important;
-  border: 1px solid rgba(99, 102, 241, 0.2) !important;
+  background-color: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light) !important;
   border-radius: 12px !important;
 }
 
 :deep(.el-autocomplete-suggestion li) {
-  color: #cbd5e1 !important;
+  color: var(--el-text-color-primary) !important;
   padding: 10px 15px !important;
 }
 
 :deep(.el-autocomplete-suggestion li:hover) {
-  background-color: rgba(99, 102, 241, 0.1) !important;
+  background-color: var(--el-fill-color) !important;
 }
 
 :deep(.premium-dialog) {
-  background: #0f172a !important;
+  background: var(--el-bg-color) !important;
   border: 1px solid rgba(99, 102, 241, 0.2);
   border-radius: 1.5rem !important;
 }
 
 :deep(.premium-dialog .el-dialog__title) {
-  color: #e2e8f0;
+  color: var(--el-text-color-primary);
   font-weight: 700;
 }
 
 /* Redesigned Location Picker Dialog */
 :deep(.location-picker-dialog) {
-  background: #0f172a !important;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light);
   border-radius: 1.5rem !important;
 }
 
@@ -961,7 +1067,7 @@ onUnmounted(() => {
 }
 
 :deep(.location-picker-dialog .el-dialog__title) {
-  color: #f8fafc;
+  color: var(--el-text-color-primary);
   font-size: 16px;
   font-weight: 600;
 }

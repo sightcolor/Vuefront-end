@@ -1,12 +1,12 @@
 <template>
-  <div class="commander-layout p-4 sm:p-6 md:p-8 min-h-screen bg-[#0a0f18] text-white">
+  <div class="commander-layout p-4 sm:p-6 md:p-8 min-h-screen bg-[var(--el-bg-color-page)] text-[var(--el-text-color-primary)]">
     <!-- Header -->
-    <header class="flex justify-between items-center mb-8 bg-[#1e293b]/60 backdrop-blur-md p-4 rounded-2xl border border-white/10 shadow-lg z-20 relative">
+    <header class="flex justify-between items-center mb-8 bg-[var(--glass-bg)] backdrop-blur-md p-4 rounded-2xl border border-[var(--el-border-color-light)] shadow-sm z-20 relative">
       <div class="flex items-center gap-3">
         <el-avatar :icon="UserFilled" size="large" class="bg-gradient-to-r from-blue-500 to-indigo-500 shadow-inner" />
         <div>
-          <h2 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">欢迎您，团长</h2>
-          <p class="text-xs text-indigo-300/70 font-mono tracking-widest uppercase">Commander Management Portal</p>
+          <h2 class="text-xl font-bold text-[var(--el-text-color-primary)]">欢迎您，团长</h2>
+          <p class="text-xs text-indigo-600 dark:text-indigo-300/70 font-mono tracking-widest uppercase">Commander Management Portal</p>
         </div>
       </div>
       <div class="flex items-center gap-4">
@@ -16,96 +16,33 @@
             <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span> 实时同步中
           </span>
         </div>
+        <el-button @click="toggleTheme" plain circle class="text-[var(--el-text-color-primary)]">
+          <el-icon v-if="isLight"><Moon /></el-icon>
+          <el-icon v-else><Sunny /></el-icon>
+        </el-button>
         <el-button @click="logout" type="danger" plain circle :icon="SwitchButton" class="hover:rotate-90 transition-transform duration-500" />
       </div>
     </header>
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-8 relative z-10">
       <!-- Left: Order Submission Form -->
-      <section class="glass-section rounded-3xl p-6 flex flex-col min-h-[500px]">
+      <section class="glass-section rounded-3xl p-6 flex flex-col h-[calc(100vh-250px)]">
         <h3 class="text-xl font-bold mb-6 flex items-center gap-3 text-blue-400">
           <div class="p-2 bg-blue-400/10 rounded-lg"><Position class="w-5 h-5" /></div>
           需求上报中心
         </h3>
         
-        <el-form :model="form" label-position="top" class="flex-1">
-          <el-form-item label="货物预估 (重/体积)">
-            <el-input-number 
-              v-model="form.demandWeight" 
-              :min="0" 
-              :step="5"
-              class="w-full premium-input-number" 
-              controls-position="right"
-              size="large"
-            />
-          </el-form-item>
-
-          <div class="grid grid-cols-2 gap-4">
-            <el-form-item label="最早送达">
-              <el-time-picker
-                v-model="form.windowStartTime"
-                format="HH:mm"
-                value-format="YYYY-MM-DD HH:mm:00"
-                class="w-full premium-picker"
-                size="large"
-              />
-            </el-form-item>
-            <el-form-item label="最晚送达">
-              <el-time-picker
-                v-model="form.windowEndTime"
-                format="HH:mm"
-                value-format="YYYY-MM-DD HH:mm:00"
-                class="w-full premium-picker"
-                size="large"
-              />
-            </el-form-item>
-          </div>
-
-          <el-form-item label="送货位置 (确认社区接收点)">
-            <div class="flex gap-2">
-              <el-input 
-                v-model="form.address" 
-                placeholder="点击右侧图标在地图选点" 
-                readonly
-                class="premium-input flex-1 pointer-events-none"
-              >
-                <template #prefix>
-                  <el-icon><Location /></el-icon>
-                </template>
-              </el-input>
-              <el-button type="primary" @click="showOrderMapPicker = true" class="map-picker-btn">
-                <el-icon><MapLocation /></el-icon>
-              </el-button>
-            </div>
-            <p v-if="form.longitude" class="text-[10px] text-indigo-400/60 mt-1 ml-1 font-mono">
-              坐标偏移校准: {{ form.longitude.toFixed(4) }}, {{ form.latitude.toFixed(4) }}
-            </p>
-          </el-form-item>
-
-          <el-form-item label="特殊备注">
-            <el-input 
-              v-model="form.remark" 
-              type="textarea" 
-              rows="3" 
-              placeholder="例如：冷藏存放，侧门收货"
-              class="premium-textarea"
-            />
-          </el-form-item>
-
-          <el-button 
-            type="primary" 
-            size="large" 
-            class="submit-btn w-full h-14 mt-4" 
-            :loading="submitting"
-            @click="handleSubmit"
-          >
-            确认提交需求 <el-icon class="ml-2"><Upload /></el-icon>
-          </el-button>
-        </el-form>
+        <OrderSubmit 
+          :longitude="form.longitude" 
+          :latitude="form.latitude" 
+          :address="form.address"
+          @open-map-picker="showOrderMapPicker = true"
+          @submit-success="fetchHistory"
+        />
       </section>
 
       <!-- Center: Delivery Real-time Map Tracking (New Feature) -->
-      <section class="xl:col-span-1 glass-section rounded-3xl p-6 relative flex flex-col min-h-[500px]">
+      <section class="xl:col-span-1 glass-section rounded-3xl p-6 relative flex flex-col h-[calc(100vh-250px)]">
         <div class="flex justify-between items-center mb-6">
           <h3 class="text-xl font-bold flex items-center gap-3 text-indigo-400">
             <div class="p-2 bg-indigo-400/10 rounded-lg"><MapLocation class="w-5 h-5" /></div>
@@ -117,11 +54,11 @@
         </div>
 
         <!-- Map Container -->
-        <div class="flex-1 rounded-2xl overflow-hidden border border-white/10 relative shadow-inner bg-[#0f172a]">
+        <div class="flex-1 rounded-2xl overflow-hidden border border-[var(--el-border-color-light)] relative bg-[var(--el-bg-color)]">
           <div id="commander-map" class="w-full h-full"></div>
           
           <!-- Map Overlay info -->
-          <div v-if="activeTask && activeTask.status === 2" class="absolute bottom-4 left-4 right-4 bg-[#1e293b]/90 backdrop-blur p-3 rounded-xl border border-indigo-500/30 flex items-center justify-between">
+          <div v-if="activeTask && activeTask.status === 2" class="absolute bottom-4 left-4 right-4 bg-[var(--glass-bg-deep)] backdrop-blur p-3 rounded-xl border border-[var(--el-border-color-light)] flex items-center justify-between shadow-lg">
             <div>
               <p class="text-[10px] text-gray-400 uppercase tracking-tighter">最晚送达时间</p>
               <p class="text-sm font-bold text-indigo-300">{{ extractTime(activeTask.windowEndTime) }}</p>
@@ -132,7 +69,7 @@
             </div>
           </div>
           
-          <div v-if="!activeTask" class="absolute inset-0 flex items-center justify-center bg-[#0f172a]/60 backdrop-blur-sm z-10">
+          <div v-if="!activeTask" class="absolute inset-0 flex items-center justify-center bg-[var(--glass-bg)] backdrop-blur-sm z-10">
             <div class="text-center p-6">
               <el-icon class="text-4xl text-gray-500 mb-2"><Van /></el-icon>
               <p class="text-gray-400 text-sm">暂无进行中的配送任务</p>
@@ -142,11 +79,16 @@
       </section>
 
       <!-- Right: History & Tracking -->
-      <section class="glass-section rounded-3xl p-6 flex flex-col min-h-[500px]">
-        <h3 class="text-xl font-bold mb-6 flex items-center gap-3 text-purple-400">
-          <div class="p-2 bg-purple-400/10 rounded-lg"><VideoCamera class="w-5 h-5" /></div>
-          近期履约流水
-        </h3>
+      <section class="glass-section rounded-3xl p-6 flex flex-col h-[calc(100vh-250px)]">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-xl font-bold flex items-center gap-3 text-purple-400">
+            <div class="p-2 bg-purple-400/10 rounded-lg"><VideoCamera class="w-5 h-5" /></div>
+            近期履约流水
+          </h3>
+          <el-button link type="primary" class="text-purple-400 hover:text-purple-300" @click="showAllHistory = true">
+            查看全部历史
+          </el-button>
+        </div>
 
         <div class="flex-1 overflow-y-auto custom-scrollbar pr-2">
           <div v-if="history.length === 0" class="text-center py-20 text-gray-500">
@@ -155,13 +97,13 @@
           
           <el-timeline class="custom-timeline">
             <el-timeline-item
-              v-for="(task, index) in history"
+              v-for="(task, index) in history.slice(0, 6)"
               :key="index"
               :type="getStatusType(task.status)"
               :hollow="task.status !== 3"
               placement="top"
             >
-              <div class="bg-[#1e293b]/40 p-4 rounded-xl border border-white/5 hover:border-indigo-500/30 transition-all group">
+              <div class="bg-[var(--glass-bg)] p-4 rounded-xl border border-[var(--el-border-color-light)] transition-all group shadow-sm">
                 <div class="flex justify-between items-center mb-3">
                   <span class="text-xs font-mono text-indigo-300">#{{ task.orderId }}</span>
                   <el-tag :type="getStatusType(task.status)" effect="plain" size="small" round>
@@ -172,7 +114,7 @@
                   <el-icon><Clock /></el-icon> {{ extractTime(task.windowStartTime) }} ~ {{ extractTime(task.windowEndTime) }}
                 </div>
                 <div class="flex justify-between items-center mt-3">
-                  <span class="text-xs font-bold text-gray-200">载荷: {{ task.demandWeight }}kg</span>
+                  <span class="text-xs font-bold text-gray-700 dark:text-gray-200">载荷: {{ task.demandWeight }}kg</span>
                 </div>
               </div>
             </el-timeline-item>
@@ -207,9 +149,9 @@
             </template>
           </el-input>
         </div>
-        <div class="absolute bottom-4 left-4 z-10 bg-[#0f172a]/90 backdrop-blur p-4 rounded-xl border border-blue-500/30 text-xs shadow-2xl">
-          <p class="text-blue-400 mb-1 font-bold">报单位置确认：</p>
-          <p class="text-white mb-2">{{ form.address || '请点击地图确认位置' }}</p>
+        <div class="absolute bottom-4 left-4 z-10 bg-[var(--glass-bg-deep)] backdrop-blur p-4 rounded-xl border border-[var(--el-border-color-light)] text-xs shadow-lg">
+          <p class="text-blue-500 dark:text-blue-400 mb-1 font-bold">报单位置确认：</p>
+          <p class="text-[var(--el-text-color-primary)] mb-2">{{ form.address || '请点击地图确认位置' }}</p>
           <code class="text-gray-400">{{ form.longitude ? form.longitude.toFixed(6) : '--' }}, {{ form.latitude ? form.latitude.toFixed(6) : '--' }}</code>
         </div>
       </div>
@@ -220,22 +162,83 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- Full History View Dialog -->
+    <el-dialog
+      v-model="showAllHistory"
+      title="全部历史订单记录"
+      width="800px"
+      class="premium-dialog"
+      append-to-body
+    >
+      <div class="h-[450px] flex flex-col">
+        <el-table :data="history" style="width: 100%" class="flex-1" height="100%">
+          <el-table-column prop="orderNo" label="订单号" width="220" />
+          <el-table-column prop="demandWeight" label="货物(重/体)" width="120" />
+          <el-table-column label="期望时间窗" min-width="180">
+            <template #default="scope">
+              <span class="text-xs">{{ extractTime(scope.row.windowStartTime) }} - {{ extractTime(scope.row.windowEndTime) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="100" fixed="right">
+            <template #default="scope">
+              <el-tag :type="getStatusType(scope.row.status)" effect="dark" size="small">
+                {{ getStatusText(scope.row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="flex justify-end pt-4 pb-2">
+          <el-pagination
+            v-model:current-page="historyQuery.page"
+            v-model:page-size="historyQuery.size"
+            :page-sizes="[10, 20, 50]"
+            layout="prev, pager, next"
+            :total="historyTotal"
+            @current-change="fetchHistory"
+            @size-change="fetchHistory"
+          />
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { UserFilled, SwitchButton, Position, Upload, VideoCamera, Clock, MapLocation, Van } from '@element-plus/icons-vue'
+import { UserFilled, SwitchButton, Position, Upload, VideoCamera, Clock, MapLocation, Van, Sunny, Moon } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { submitOrder, getOrderPage } from '@/api/commander'
+import OrderSubmit from './OrderSubmit.vue'
 import AMapLoader from '@amap/amap-jsapi-loader'
 
 const userStore = useUserStore()
 const router = useRouter()
 const submitting = ref(false)
 const history = ref<any[]>([])
+
+const showAllHistory = ref(false)
+const historyTotal = ref(0)
+const historyQuery = reactive({ page: 1, size: 10 })
+
+const isLight = ref(!document.documentElement.classList.contains('dark'))
+const toggleTheme = () => {
+  isLight.value = !isLight.value
+  if (isLight.value) {
+    document.documentElement.classList.remove('dark')
+  } else {
+    document.documentElement.classList.add('dark')
+  }
+}
+
+onMounted(() => {
+  // Respect current theme state
+  isLight.value = !document.documentElement.classList.contains('dark')
+  fetchHistory()
+  initMap()
+})
 
 // Map related
 let mainMap: any = null
@@ -297,7 +300,7 @@ const initMap = async () => {
     mainMap = new AMap.Map("commander-map", {
       zoom: 14,
       center: [userStore.longitude, userStore.latitude],
-      mapStyle: 'amap://styles/darkblue'
+      mapStyle: getMapStyle()
     })
 
     updateMapMarkers()
@@ -326,7 +329,7 @@ const initOrderPickerMap = async () => {
     orderPickerMap = new AMap.Map("order-picker-map", {
       zoom: 15,
       center: [userStore.longitude, userStore.latitude],
-      mapStyle: 'amap://styles/darkblue'
+      mapStyle: getMapStyle()
     })
 
     orderGeocoder = new AMap.Geocoder()
@@ -433,8 +436,9 @@ const updateMapMarkers = () => {
 const fetchHistory = async () => {
   try {
     // request.ts 拦截器已解包 Result.data，res 是分页对象 { records, total, ... }
-    const res: any = await getOrderPage({ page: 1, size: 10 })
+    const res: any = await getOrderPage(historyQuery)
     history.value = res?.records || []
+    historyTotal.value = res?.total || 0
     updateMapMarkers()
   } catch (error) {
     console.error('获取历史记录失败:', error)
@@ -475,9 +479,13 @@ const logout = () => {
   router.push('/login')
 }
 
-onMounted(() => {
-  fetchHistory()
-  initMap()
+// Map Style Helper
+const getMapStyle = () => isLight.value ? 'amap://styles/normal' : 'amap://styles/darkblue'
+
+watch(isLight, (val) => {
+  const style = val ? 'amap://styles/normal' : 'amap://styles/darkblue'
+  if (mainMap) mainMap.setMapStyle(style)
+  if (orderPickerMap) orderPickerMap.setMapStyle(style)
 })
 </script>
 
@@ -506,13 +514,15 @@ onMounted(() => {
   letter-spacing: 0.05em;
 }
 
+:deep(.premium-input .el-input__wrapper),
+:deep(.premium-select .el-input__wrapper),
 :deep(.premium-picker .el-input__wrapper),
 :deep(.premium-textarea .el-textarea__inner),
 :deep(.premium-input-number .el-input__wrapper) {
-  background: rgba(15, 23, 42, 0.6) !important;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset !important;
+  background: var(--el-fill-color-blank) !important;
+  box-shadow: 0 0 0 1px var(--el-border-color-light) inset !important;
   border-radius: 12px;
-  color: #f8fafc;
+  color: var(--el-text-color-primary);
 }
 
 .submit-btn {
@@ -536,21 +546,21 @@ onMounted(() => {
 }
 
 :deep(.premium-dialog) {
-  background: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light);
   border-radius: 20px;
 }
 
 :deep(.premium-dialog .el-dialog__header),
 :deep(.premium-dialog .el-dialog__title) {
-  color: white !important;
+  color: var(--el-text-color-primary) !important;
 }
 
 .search-overlay-input :deep(.el-input__wrapper) {
-  background: rgba(15, 23, 42, 0.8) !important;
+  background: var(--el-fill-color-blank) !important;
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none !important;
+  border: 1px solid var(--el-border-color-light);
+  box-shadow: var(--el-box-shadow-light) !important;
   border-radius: 12px;
 }
 
@@ -564,18 +574,18 @@ onMounted(() => {
 :global(.amap-sug-result) {
   z-index: 9999 !important;
   visibility: visible !important;
-  background-color: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light) !important;
   border-radius: 12px !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: var(--el-box-shadow-light) !important;
   padding: 8px 0 !important;
-  color: #f8fafc !important;
+  color: var(--el-text-color-primary) !important;
 }
 
 :global(.auto-item) {
   padding: 10px 15px !important;
   background-color: transparent !important;
-  color: #f8fafc !important;
+  color: var(--el-text-color-primary) !important;
   font-size: 14px !important;
   cursor: pointer !important;
 }

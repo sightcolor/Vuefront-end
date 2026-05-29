@@ -2,8 +2,8 @@
   <div class="audit-container p-6">
     <div class="flex justify-between items-center mb-8">
       <div>
-        <h2 class="text-2xl font-bold text-white mb-2">团长入驻审核</h2>
-        <p class="text-gray-400 text-sm">在这里处理新的团长申请，审核通过后他们方可登录系统</p>
+        <h2 class="text-2xl font-bold text-indigo-500 mb-2">团长入驻审核</h2>
+        <p class="text-[var(--el-text-color-secondary)] text-sm">在这里处理新的团长申请，审核通过后他们方可登录系统</p>
       </div>
       <div class="flex gap-4">
         <el-tag type="info" effect="dark" round>当前待处理: {{ pendingList.length }}</el-tag>
@@ -17,7 +17,6 @@
         :data="pendingList" 
         style="width: 100%" 
         v-loading="loading"
-        class="custom-table"
       >
         <el-table-column prop="realName" label="申请人" width="120" />
         <el-table-column prop="phone" label="联系电话" width="150" />
@@ -55,13 +54,12 @@
       title="查看位置"
       width="600px"
       append-to-body
-      class="premium-dialog"
     >
       <div id="audit-map" class="h-[400px] w-full rounded-xl overflow-hidden"></div>
-      <div v-if="selectedCommander" class="mt-4 p-4 bg-white/5 rounded-lg border border-white/10">
-        <p class="text-sm text-gray-300"><span class="text-blue-400">经度:</span> {{ selectedCommander.longitude }}</p>
-        <p class="text-sm text-gray-300"><span class="text-blue-400">纬度:</span> {{ selectedCommander.latitude }}</p>
-        <p class="text-sm text-gray-300 mt-2"><span class="text-indigo-400">详细:</span> {{ selectedCommander.address }}</p>
+      <div v-if="selectedCommander" class="mt-4 p-4 bg-[var(--glass-bg)] rounded-lg border border-[var(--el-border-color-light)]">
+        <p class="text-sm text-[var(--el-text-color-regular)]"><span class="text-blue-400">经度:</span> {{ selectedCommander.longitude }}</p>
+        <p class="text-sm text-[var(--el-text-color-regular)]"><span class="text-blue-400">纬度:</span> {{ selectedCommander.latitude }}</p>
+        <p class="text-sm text-[var(--el-text-color-regular)] mt-2"><span class="text-indigo-400">详细:</span> {{ selectedCommander.address }}</p>
       </div>
     </el-dialog>
   </div>
@@ -141,10 +139,11 @@ const viewOnMap = async (row: any) => {
         auditMap.destroy()
       }
 
+      const isDark = document.documentElement.classList.contains('dark')
       auditMap = new AMap.Map("audit-map", {
         zoom: 15,
         center: [row.longitude, row.latitude],
-        mapStyle: 'amap://styles/darkblue'
+        mapStyle: isDark ? 'amap://styles/darkblue' : 'amap://styles/normal'
       })
 
       new AMap.Marker({
@@ -169,19 +168,15 @@ onMounted(() => {
 }
 
 .glass-table-container {
-  background: rgba(30, 41, 59, 0.4);
+  background: var(--glass-bg);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 16px;
   padding: 1px;
   overflow: hidden;
 }
 
 :deep(.custom-table) {
-  --el-table-border-color: rgba(255, 255, 255, 0.05);
-  --el-table-header-bg-color: rgba(15, 23, 42, 0.6);
-  --el-table-tr-bg-color: transparent;
-  --el-table-text-color: #cbd5e1;
   background-color: transparent !important;
 }
 

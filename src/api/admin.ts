@@ -160,3 +160,88 @@ export function updateDepot(data: any) {
     data
   })
 }
+/**
+ * 历史订单分页查询 (管理员用)
+ */
+export function getOrderPage(params: any) {
+  return request({
+    url: '/api/admin/order/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 获取商品列表 (分页)
+ */
+export function getProductPage(params: any) {
+  return request({
+    url: '/api/admin/product/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 新增商品
+ */
+export function addProduct(data: any) {
+  return request({
+    url: '/api/admin/product',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 修改商品
+ */
+export function updateProduct(data: any) {
+  return request({
+    url: '/api/admin/product',
+    method: 'put',
+    data
+  })
+}
+
+/**
+ * 删除商品
+ */
+export function deleteProduct(id: number) {
+  return request({
+    url: `/api/admin/product/${id}`,
+    method: 'delete'
+  })
+}
+
+/**
+ * 获取系统操作审计日志 (分页)
+ */
+export function getSysLogPage(params: any) {
+  return request({
+    url: '/api/admin/log/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 获取配送异常列表 (分页)
+ */
+export function getExceptionPage(params: any) {
+  return request({
+    url: '/api/delivery-exception/page',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 更新异常处理状态
+ */
+export function updateExceptionStatus(id: number, status: number) {
+  return request({
+    url: `/api/delivery-exception/handle/${id}`,
+    method: 'put'
+  })
+}

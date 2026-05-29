@@ -4,6 +4,17 @@
     <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/20 rounded-full blur-[120px] animate-pulse"></div>
     <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-600/20 rounded-full blur-[120px] animate-pulse" style="animation-delay: 2s;"></div>
 
+    <div class="absolute top-6 right-8 z-50">
+      <el-button 
+        circle 
+        class="theme-toggle-btn w-12 h-12 text-xl shadow-xl backdrop-blur-md bg-[var(--glass-bg)] border-[var(--el-border-color-light)] text-[var(--el-text-color-primary)]"
+        @click="toggleTheme"
+      >
+        <el-icon v-if="isLight"><Moon /></el-icon>
+        <el-icon v-else><Sunny /></el-icon>
+      </el-button>
+    </div>
+
     <div :class="['w-full transition-all duration-500 relative z-10 glass-card', isRegister ? 'max-w-2xl' : 'max-w-lg']">
       <div class="text-center mb-8">
         <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">
@@ -143,10 +154,10 @@
                   </template>
                 </el-input>
               </div>
-              <div class="absolute bottom-4 left-4 z-10 bg-[#0f172a]/90 backdrop-blur p-4 rounded-xl border border-blue-500/30 text-xs shadow-2xl">
+              <div class="absolute bottom-4 left-4 z-10 bg-[var(--glass-bg-deep)] backdrop-blur p-4 rounded-xl border border-blue-500/30 text-xs shadow-2xl">
                 <p class="text-blue-400 mb-1 font-bold">已选坐标：</p>
-                <code class="text-white">{{ form.longitude.toFixed(6) }}, {{ form.latitude.toFixed(6) }}</code>
-                <p class="text-gray-400 mt-2 max-w-[200px]">{{ form.address || '请在地图上点击或搜索' }}</p>
+                <code class="text-[var(--el-text-color-primary)]">{{ form.longitude.toFixed(6) }}, {{ form.latitude.toFixed(6) }}</code>
+                <p class="text-[var(--el-text-color-secondary)] mt-2 max-w-[200px]">{{ form.address || '请在地图上点击或搜索' }}</p>
               </div>
             </div>
             <template #footer>
@@ -188,9 +199,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { User, Lock, Avatar, Phone, Location, House, MapLocation, Search } from '@element-plus/icons-vue'
+import { User, Lock, Avatar, Phone, Location, House, MapLocation, Search, Sunny, Moon } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { useUserStore } from '@/store/user'
@@ -199,6 +210,28 @@ import AMapLoader from '@amap/amap-jsapi-loader'
 
 const router = useRouter()
 const userStore = useUserStore()
+
+const isLight = ref(!document.documentElement.classList.contains('dark'))
+const toggleTheme = () => {
+  isLight.value = !isLight.value
+  if (isLight.value) {
+    document.documentElement.classList.remove('dark')
+  } else {
+    document.documentElement.classList.add('dark')
+  }
+}
+
+onMounted(() => {
+  // Respect existing theme or default to dark
+  isLight.value = !document.documentElement.classList.contains('dark')
+})
+
+watch(isLight, (val) => {
+  const style = val ? 'amap://styles/normal' : 'amap://styles/darkblue'
+  if (pickerMap) pickerMap.setMapStyle(style)
+})
+
+const getMapStyle = () => isLight.value ? 'amap://styles/normal' : 'amap://styles/darkblue'
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const isRegister = ref(false)
@@ -281,7 +314,7 @@ const initPickerMap = async () => {
     pickerMap = new AMap.Map("picker-map-container", {
       zoom: 14,
       center: [form.longitude, form.latitude],
-      mapStyle: 'amap://styles/darkblue'
+      mapStyle: getMapStyle()
     })
 
     geocoder = new AMap.Geocoder()
@@ -427,13 +460,14 @@ const handleSubmit = async () => {
 
 <style scoped>
 .glass-card {
-  background: rgba(30, 41, 59, 0.7);
+  background: var(--glass-bg-deep);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 28px;
   padding: 48px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--el-box-shadow-dark);
+  color: var(--el-text-color-primary);
 }
 
 .glass-card:hover {
@@ -444,8 +478,8 @@ const handleSubmit = async () => {
 
 :deep(.premium-input .el-input__wrapper),
 :deep(.premium-input-number .el-input__wrapper) {
-  background: rgba(15, 23, 42, 0.6) !important;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset !important;
+  background: var(--el-fill-color-blank) !important;
+  box-shadow: 0 0 0 1px var(--el-border-color-light) inset !important;
   border-radius: 12px;
 }
 
@@ -470,8 +504,9 @@ const handleSubmit = async () => {
 }
 
 :deep(.el-radio-button__inner) {
-  background: rgba(15, 23, 42, 0.6);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--el-fill-color-blank);
+  border-color: var(--el-border-color-light);
+  color: var(--el-text-color-primary);
 }
 
 .map-picker-btn {
@@ -481,8 +516,8 @@ const handleSubmit = async () => {
 }
 
 :deep(.premium-dialog) {
-  background: #0f172a !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light);
   border-radius: 24px;
   overflow: hidden;
   max-width: 900px !important;
@@ -495,7 +530,7 @@ const handleSubmit = async () => {
 }
 
 :deep(.premium-dialog .el-dialog__title) {
-  color: #f8fafc !important;
+  color: var(--el-text-color-primary) !important;
   font-weight: 700;
   font-size: 1.25rem;
 }
@@ -523,17 +558,17 @@ const handleSubmit = async () => {
 :global(.amap-sug-result) {
   z-index: 9999 !important;
   visibility: visible !important;
-  background-color: #1e293b !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--el-bg-color) !important;
+  border: 1px solid var(--el-border-color-light) !important;
   border-radius: 12px !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: var(--el-box-shadow-light) !important;
   padding: 8px 0 !important;
 }
 
 :global(.auto-item) {
   padding: 10px 15px !important;
   background-color: transparent !important;
-  color: #f8fafc !important;
+  color: var(--el-text-color-primary) !important;
   font-size: 14px !important;
   cursor: pointer !important;
 }
